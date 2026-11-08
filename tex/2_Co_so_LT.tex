@@ -1,0 +1,616 @@
+%% ============================================================
+%% CHƯƠNG 2. CƠ SỞ LÝ THUYẾT  (bản đã chỉnh sửa theo phản hồi)
+%% ------------------------------------------------------------
+%% Biên dịch bằng XeLaTeX hoặc LuaLaTeX (cần fontspec, font có đủ dấu tiếng Việt).
+%% Gói cần có trong phần preamble của luận văn:
+%%   amsmath, booktabs, tabularx, array, graphicx, tikz, caption, hyperref
+%% Thư viện TikZ: arrows.meta, positioning, fit, calc
+%% Danh mục tài liệu tham khảo của chương nằm ở file riêng
+%%   tai_lieu_tham_khao_chuong2.tex  (môi trường thebibliography).
+%% ============================================================
+
+\providecommand{\vnaqi}{VN\_AQI}
+\providecommand{\pmhai}{PM\ensuremath{_{2.5}}}
+\providecommand{\pmmuoi}{PM\ensuremath{_{10}}}
+\providecommand{\noxd}{NO\ensuremath{_2}}
+\providecommand{\sox}{SO\ensuremath{_2}}
+\providecommand{\ozone}{O\ensuremath{_3}}
+\providecommand{\ugm}{\ensuremath{\mu}g/m\ensuremath{^3}}
+
+\usetikzlibrary{arrows.meta, positioning, fit, calc}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+Chương này trình bày các khái niệm và nguyên lý nền tảng cần thiết để thiết kế một hệ thống lakehouse và đường ống dữ liệu (data pipeline) cho dữ liệu quan trắc chất lượng không khí và thời tiết. Nội dung sẽ bao gồm các khái niệm, nguyên lý và các nghiên cứu liên quan
+
+Trước hết, mục~\ref{sec:dw-dl-lh} so sánh data warehouse, data lake và lakehouse. Mục~\ref{sec:luu-tru-acid} trình bày định dạng lưu trữ và giao dịch ACID (Atomicity, Consistency, Isolation, Durability), mục~\ref{sec:medallion} nói về kiến trúc Medallion. Mục~\ref{sec:pipeline} sẽ đề cập đến data pipeline và điều phối, còn mục~\ref{sec:mqtt-kafka-spark} bàn về truyền thông điệp và xử lý luồng. Các mục~\ref{sec:mo-hinh-du-lieu} và~\ref{sec:chuoi-thoi-gian} lần lượt giới thiệu mô hình hóa dữ liệu và dữ liệu chuỗi thời gian. Mục~\ref{sec:aqi} trình bày chất lượng không khí, dữ liệu thời tiết và chỉ số AQI, mục~\ref{sec:chat-luong-du-lieu} nói về chất lượng dữ liệu và khả năng quan sát. Cuối cùng là các nghiên cứu liên quan được trình bày ở mục~\ref{sec:lien-quan} và tổng kết chương ở mục cuối cùng,  mục~\ref{sec:tong-ket-ch2}
+
+%% ------------------------------------------------------------
+\section{Data warehouse, data lake và lakehouse}
+\label{sec:dw-dl-lh}
+
+\subsection{Data warehouse}
+
+Data warehouse (kho dữ liệu) là hệ thống lưu trữ dữ liệu được tích hợp từ nhiều nguồn, tổ chức theo chủ đề và tối ưu cho truy vấn phân tích. Trong kiến trúc truyền thống, dữ liệu được đưa vào kho qua quy trình ETL (extract, transform, load) và phải phù hợp với schema xác định trước khi ghi, cách tiếp cận đó được gọi là schema-on-write. Nhờ vậy dữ liệu nhất quán, truy vấn SQL hiệu quả và phù hợp với các công cụ báo cáo (BI).
+
+Tùy hệ thống, warehouse có thể gắn chặt lưu trữ với tính toán và dùng định dạng lưu trữ riêng của nhà cung cấp, làm việc di chuyển dữ liệu hoặc dùng công cụ bên ngoài kém linh hoạt. Dữ liệu thô hoặc bán cấu trúc, ví dụ như bản tin JSON từ thiết bị IoT, thường phải được xử lý trước khi nạp vào kho.
+
+\subsection{Data lake}
+
+Data lake lưu dữ liệu ở dạng thô, thường trên object storage có chi phí thấp và khả năng mở rộng ngang, với các định dạng mở như CSV, JSON hoặc Parquet. Dữ liệu chỉ được áp schema khi đọc (\emph{schema-on-read}), do đó có thể thu thập trước và quyết định cách khai thác sau.
+
+Ở dạng thuần túy, tức chỉ là tập file trên object storage, data lake thường không có giao dịch ACID trên tập file. Khi đó việc ghi đồng thời, cập nhật hoặc xóa dữ liệu có thể dẫn đến trạng thái không nhất quán; số lượng lớn file nhỏ làm giảm hiệu năng đọc; và thiếu quản trị chất lượng khiến lake dễ trở thành data swamp, nơi chứa dữ liệu khó sử dụng. Các hạn chế này phụ thuộc vào lớp quản lý đặt trên lake chứ không phải đặc điểm bắt buộc của mọi triển khai.
+
+\subsection{Kiến trúc hai tầng và những hạn chế}
+
+Trong thực tế nhiều tổ chức dùng đồng thời cả hai: lake chứa dữ liệu thô và warehouse phục vụ báo cáo. Armbrust và cộng sự~\cite{armbrust2021} chỉ ra rằng kiến trúc hai tầng này đòi hỏi dữ liệu phải được ETL vào lake rồi lại ELT sang warehouse, gây ra sự phức tạp, độ trễ và thêm các kiểu lỗi mới. Theo nhóm tác giả, kiến trúc này dẫn đến năm vấn đề: dữ liệu bị cũ (staleness), độ tin cậy thấp, tổng chi phí sở hữu cao, bị khóa vào nhà cung cấp, và hỗ trợ hạn chế cho các use case như machine learning~\cite{armbrust2021}.
+
+\subsection{Lakehouse}
+
+Lakehouse là kiến trúc được đề xuất nhằm giải quyết các hạn chế trên. Armbrust và cộng sự~\cite{armbrust2021} lập luận rằng kiến trúc warehouse hiện nay sẽ dần được thay thế bằng lakehouse, dựa trên ba đặc điểm: dùng định dạng lưu trữ mở như Parquet, hỗ trợ machine learning và data science ngay từ đầu, và có hiệu năng cao. Về hiệu năng, bài báo cho biết hệ thống lakehouse dùng Parquet đạt kết quả cạnh tranh với các cloud data warehouse phổ biến trên bộ kiểm thử TPC-DS~\cite{armbrust2021}.
+
+Về mặt kỹ thuật, lakehouse đặt một lớp quản lý metadata và giao dịch lên trên dữ liệu nằm trong object storage. Lớp này cho phép bảng có tính chất ACID, kiểm soát schema, phiên bản hóa dữ liệu, và cho phép cùng một bảng phục vụ cả truy vấn BI lẫn machine learning, cũng như nhận dữ liệu từ streaming và batch. Nội dung chi tiết về lớp này được trình bày ở mục~\ref{sec:luu-tru-acid}.
+
+\subsection{So sánh}
+
+\begin{table}[H]
+\centering
+\caption{So sánh khái quát data warehouse, data lake và lakehouse}
+\label{tab:so-sanh-dw-dl-lh}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{2.5cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Tiêu chí} &
+\textbf{Data warehouse} &
+\textbf{Data lake} &
+\textbf{Lakehouse} \\
+\hline
+Loại dữ liệu & Thường là dữ liệu có cấu trúc & Mọi loại dữ liệu, thường ở dạng thô & Mọi loại dữ liệu, có lớp bảng có cấu trúc \\
+\hline
+Schema & Thường schema-on-write & Thường schema-on-read & Kiểm soát schema ở lớp bảng, vẫn giữ được dữ liệu thô \\
+\hline
+Lưu trữ & Tùy hệ thống; thường gắn với tính toán, có thể dùng định dạng riêng & Định dạng mở trên object storage & Định dạng mở trên object storage, có thể tách lưu trữ và tính toán \\
+\hline
+Giao dịch ACID & Thường có & Thường không có trên tập file thuần túy & Có, nhờ lớp bảng \\
+\hline
+Streaming và batch & Tùy hệ thống & Thường cần các thành phần xử lý riêng & Có thể dùng chung bảng cho cả hai \\
+Machine learning & Thường phải xuất dữ liệu ra ngoài & Thuận lợi nhưng thiếu quản trị & Truy cập trực tiếp dữ liệu có quản trị \\
+\hline
+Rủi ro chính & Chi phí, khó di chuyển dữ liệu & Chất lượng và nhất quán dữ liệu & Độ phức tạp vận hành \\
+\hline
+\end{tabularx}
+\\[2pt]
+{\footnotesize Nguồn: tổng hợp từ~\cite{armbrust2021} và kiến thức nền; các nhận định mang tính khái quát và có thể khác nhau tùy hệ thống cụ thể.}
+\end{table}
+
+\subsection{Tiêu chí lựa chọn kiến trúc}
+
+Lựa chọn giữa data warehouse, data lake và lakehouse không chỉ dựa vào khối lượng dữ liệu. Các tiêu chí thường được xem xét gồm: tốc độ tăng của dữ liệu, mức độ ổn định của schema, nhu cầu giữ dữ liệu thô để tái xử lý, tính chất của tải công việc (BI, machine learning, streaming), yêu cầu quản trị và chi phí vận hành. Với dữ liệu nhỏ và schema ổn định, một warehouse hoặc cơ sở dữ liệu chuỗi thời gian có thể đã đáp ứng được; lakehouse trở nên hợp lý khi các tiêu chí còn lại có trọng số lớn.
+
+%% ------------------------------------------------------------
+\section{Định dạng lưu trữ và giao dịch ACID cho lakehouse}
+\label{sec:luu-tru-acid}
+
+\subsection{Định dạng file cột và object storage}
+
+Dữ liệu trong lakehouse thường được lưu bằng Parquet, một định dạng file theo cột. Lưu theo cột cho phép nén tốt và chỉ đọc các cột cần thiết cho truy vấn, phù hợp với các phân tích trên một vài chỉ số theo thời gian. Các file Parquet nằm trên object storage, chẳng hạn Amazon S3 hoặc các hệ thống tương thích giao thức S3.
+
+Object storage rẻ và mở rộng tốt nhưng không phải là hệ quản trị cơ sở dữ liệu. Delta Lake~\cite{armbrust2020} nhấn mạnh rằng object store thực chất là key-value store, không đảm bảo nhất quán giữa nhiều khóa, nên việc đạt giao dịch ACID và hiệu năng cao trên đó là khó. Đây là vấn đề mà các định dạng bảng được trình bày bên dưới được tạo ra để giải quyết.
+
+\subsection{Nhật ký giao dịch và ACID trong Delta Lake}
+
+Delta Lake~\cite{armbrust2020} lưu dữ liệu bảng ở dạng các file Parquet và lưu trạng thái của bảng trong thư mục nhật ký giao dịch \texttt{\_delta\_log}. Nhật ký là một chuỗi các bản ghi commit được đánh số tăng dần; mỗi commit chứa danh sách các hành động cần áp dụng lên phiên bản bảng trước để tạo ra phiên bản kế tiếp. Các hành động quan trọng gồm:
+
+\begin{itemize}
+  \item thêm hoặc xóa file dữ liệu khỏi bảng (\texttt{add}, \texttt{remove});
+  \item thay đổi metadata của bảng như schema và cột phân vùng (\texttt{metaData});
+  \item khai báo phiên bản giao thức tối thiểu mà người đọc và người ghi phải hỗ trợ (\texttt{protocol});
+  \item ghi nhận tiến độ giao dịch của một ứng dụng để phục vụ ghi idempotent, ví dụ trong streaming (\texttt{txn})~\cite{deltaprotocol}.
+\end{itemize}
+
+Trạng thái bảng tại một phiên bản được dựng lại bằng cách phát lại (replay) các hành động trong nhật ký. Để không phải đọc lại toàn bộ nhật ký mỗi lần, hệ thống định kỳ tạo \emph{checkpoint}, là bản tóm lược các hành động không dư thừa tính đến một phiên bản nhất định; checkpoint có thể được lưu dưới dạng file Parquet~\cite{armbrust2020,deltaprotocol}. Khi đọc, hệ thống bắt đầu từ checkpoint gần nhất rồi áp dụng các commit phía sau.
+
+Việc nhiều tiến trình cùng ghi vào một bảng được điều phối theo cơ chế đồng thời lạc quan (\emph{optimistic concurrency}): tiến trình ghi dữ liệu trước rồi mới cố gắng thêm một commit vào nhật ký, và nếu xung đột với một commit khác thì commit thất bại và có thể được thử lại~\cite{deltaprotocol}. Thiết kế này mang lại giao dịch ACID, \emph{time travel} (đọc lại bảng ở một phiên bản trước) và các thao tác metadata nhanh hơn nhiều so với việc liệt kê file trong object store~\cite{armbrust2020}. Nhật ký còn lưu thống kê giá trị nhỏ nhất và lớn nhất của từng file dữ liệu, giúp bỏ qua các file không liên quan khi truy vấn~\cite{armbrust2020}.
+
+\subsection{File nhỏ, compaction và phân vùng}
+
+Với dữ liệu đến liên tục, việc ghi từng lô nhỏ ngay khi nhận tạo ra nhiều file nhỏ và làm chậm truy vấn. Delta Lake mô tả mẫu xử lý phổ biến: ghi các object nhỏ vào bảng với độ trễ thấp, sau đó gộp chúng một cách có giao dịch thành các object lớn hơn~\cite{armbrust2020}. Thao tác gộp này gọi là \emph{compaction}. Phân vùng (partitioning) theo một vài thuộc tính, chẳng hạn ngày, giúp truy vấn bỏ qua phần dữ liệu không liên quan, nhưng phân vùng quá mịn lại tạo thêm file nhỏ; vì vậy cần cân bằng giữa hai yếu tố này.
+
+\subsection{Kiểm soát và tiến hóa schema}
+
+Các định dạng bảng kiểm soát schema khi ghi (\emph{schema enforcement}), từ chối dữ liệu không khớp. Khi nguồn dữ liệu thay đổi, chẳng hạn bổ sung loại cảm biến mới, bảng có thể thêm cột mà không cần viết lại dữ liệu cũ; các bản ghi cũ chỉ đơn giản có giá trị rỗng ở cột mới. Khả năng này gọi là \emph{schema evolution} và là một trong những lý do thực tế để dùng định dạng bảng thay vì file rời.
+
+\subsection{So sánh Delta Lake, Apache Iceberg và Apache Hudi}
+
+Jain và cộng sự~\cite{jain2023} phân tích thiết kế của ba hệ thống lakehouse storage phổ biến là Delta Lake, Hudi và Iceberg, so sánh hiệu năng và tính năng theo nhiều trục dựa trên các thiết kế đó, đồng thời công bố bộ benchmark LHBench. Một trục quan trọng là cách lưu và truy vấn metadata: bài báo ghi nhận Delta Lake và Hudi có thể truy vấn metadata bằng một job song song, chẳng hạn trên Spark, để lập kế hoạch truy vấn nhanh với bảng rất lớn, nhưng cách này có thể làm tăng độ trễ~\cite{jain2023}. Về mức độ sử dụng, Uber chạy hệ thống phân tích trên Hudi còn Netflix chạy trên Iceberg~\cite{jain2023}.
+
+\begin{table}[H]
+\centering
+\caption{Đặc điểm khái quát của ba định dạng bảng lakehouse}
+\label{tab:delta-iceberg-hudi}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{2.8cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Tiêu chí} & \textbf{Delta Lake} & \textbf{Apache Iceberg} & \textbf{Apache Hudi} \\
+\hline
+Tổ chức metadata & Nhật ký giao dịch gồm các commit tuần tự và checkpoint & Cây metadata gồm snapshot và manifest & Timeline các hành động trên bảng \\
+\hline
+Điểm thường được nhấn mạnh & Tích hợp chặt với Spark và Structured Streaming & Tính trung lập với công cụ truy vấn, tiến hóa phân vùng & Cập nhật và upsert gia tăng \\
+\hline
+Tình huống thường gặp & Pipeline xây dựng trên hệ sinh thái Spark & Môi trường dùng nhiều engine truy vấn & Tải công việc có nhiều cập nhật theo khóa \\
+\hline
+\end{tabularx}
+\\[2pt]
+{\footnotesize Nguồn: tổng hợp sơ bộ từ kiến thức nền và~\cite{jain2023}; cột ``điểm thường được nhấn mạnh'' và ``tình huống thường gặp'' cần đối chiếu với tài liệu chính thức của từng dự án.}
+\end{table}
+
+%% ------------------------------------------------------------
+\section{Kiến trúc Medallion}
+\label{sec:medallion}
+
+\subsection{Ba lớp Bronze, Silver và Gold}
+
+Medallion là mẫu thiết kế tổ chức dữ liệu trong lakehouse thành các lớp thể hiện chất lượng dữ liệu tăng dần. Theo tài liệu của Databricks~\cite{databricks-medallion}, dữ liệu đi qua các lớp Bronze, Silver và Gold, và cấu trúc cùng chất lượng của dữ liệu được cải thiện dần theo từng lớp. Cần lưu ý đây là tài liệu thiết kế của nhà cung cấp, không phải bài báo học thuật, và đây là thực hành được khuyến nghị chứ không phải yêu cầu bắt buộc~\cite{databricks-medallion}.
+
+\begin{itemize}
+  \item \textbf{Bronze} giữ trạng thái thô của dữ liệu nguồn ở định dạng gốc. Tài liệu khuyến nghị chỉ kiểm tra tối thiểu ở lớp này và lưu hầu hết các trường dưới dạng chuỗi hoặc nhị phân, nhằm tránh mất dữ liệu khi schema nguồn thay đổi bất ngờ~\cite{databricks-medallion}.
+  \item \textbf{Silver} là nơi làm sạch dữ liệu, loại bản ghi trùng và chuẩn hóa. Tài liệu không khuyến nghị ghi thẳng vào Silver từ bước thu nhận dữ liệu mà nên đi qua Bronze trước~\cite{databricks-medallion}.
+  \item \textbf{Gold} chứa dữ liệu đã tổng hợp, tổ chức theo mô hình chiều để phục vụ báo cáo và trực quan hóa~\cite{databricks-medallion}.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=1.3cm,
+  box/.style={rectangle, draw, rounded corners=3pt, minimum width=2.8cm, minimum height=1.5cm, align=center, font=\small},
+  arr/.style={-{Stealth[length=2.5mm]}, thick}
+]
+\node[box] (src) {Nguồn\\dữ liệu};
+\node[box, right=of src, fill=orange!20] (br) {Bronze\\dữ liệu thô};
+\node[box, right=of br, fill=gray!20] (si) {Silver\\dữ liệu sạch};
+\node[box, right=of si, fill=yellow!25] (go) {Gold\\dữ liệu tổng hợp};
+\draw[arr] (src) -- (br);
+\draw[arr] (br) -- (si);
+\draw[arr] (si) -- (go);
+\end{tikzpicture}
+\caption{Luồng dữ liệu qua ba lớp của kiến trúc Medallion}
+\label{fig:medallion}
+\end{figure}
+
+\subsection{Lợi ích}
+
+Giữ dữ liệu thô ở Bronze cho phép chạy lại các bước phía sau khi sửa quy tắc xử lý hoặc phát hiện lỗi, mà không cần thu thập lại dữ liệu từ nguồn. Việc tách lớp cũng giúp khoanh vùng lỗi: lỗi của nguồn thể hiện ở Bronze, lỗi làm sạch ở Silver và lỗi tổng hợp ở Gold. Mỗi lớp có thể được kiểm tra chất lượng và phân quyền riêng.
+
+%% ------------------------------------------------------------
+\section{Data pipeline và điều phối}
+\label{sec:pipeline}
+
+\subsection{Khái niệm data pipeline}
+
+Data pipeline (đường ống dữ liệu) là chuỗi các bước tự động đưa dữ liệu từ nguồn đến nơi sử dụng: thu nhận dữ liệu, biến đổi, lưu trữ và phục vụ cho phân tích, kèm các cơ chế điều phối, giám sát và phục hồi khi có lỗi. Một pipeline tốt không chỉ chuyển dữ liệu mà còn đảm bảo dữ liệu đến đúng, đủ, kịp thời và truy vết được.
+
+\subsection{Các lớp chức năng của pipeline}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={rectangle, draw, rounded corners=3pt, minimum width=2.4cm, minimum height=1.3cm, align=center, font=\small},
+  bar/.style={rectangle, draw, rounded corners=3pt, minimum height=0.7cm, align=center, font=\small, fill=gray!15},
+  arr/.style={-{Stealth[length=2.5mm]}, thick}
+]
+\node[box] (n1) {Thu nhận\\(ingestion)};
+\node[box, right=0.8cm of n1] (n2) {Xử lý và\\biến đổi};
+\node[box, right=0.8cm of n2] (n3) {Lưu trữ};
+\node[box, right=0.8cm of n3] (n4) {Phục vụ\\(serving)};
+\draw[arr] (n1) -- (n2);
+\draw[arr] (n2) -- (n3);
+\draw[arr] (n3) -- (n4);
+\node[bar, anchor=north west, minimum width=12.0cm] (orch) at ($(n1.south west)+(0,-0.6cm)$) {Điều phối (orchestration)};
+\node[bar, anchor=north west, minimum width=12.0cm] (mon) at ($(orch.south west)+(0,-0.15cm)$) {Giám sát, lineage và phục hồi lỗi};
+\end{tikzpicture}
+\caption{Các lớp chức năng của một data pipeline}
+\label{fig:pipeline-layers}
+\end{figure}
+
+\begin{description}
+  \item[Thu nhận (ingestion).] Nhận dữ liệu từ nguồn, theo kiểu đẩy (nguồn chủ động gửi qua message broker) hoặc kéo (hệ thống định kỳ truy vấn nguồn). Lớp này phải xử lý nguồn không ổn định, gói tin trùng hoặc mất, và nên giữ lại bản gốc để có thể phát lại.
+  \item[Xử lý và biến đổi.] Làm sạch, chuẩn hóa, làm giàu và tổng hợp dữ liệu, ở chế độ batch hoặc streaming.
+  \item[Lưu trữ.] Lưu dữ liệu ở các mức chất lượng khác nhau, chẳng hạn các lớp Medallion (mục~\ref{sec:medallion}).
+  \item[Phục vụ (serving).] Cung cấp dữ liệu cho truy vấn SQL, dashboard, cảnh báo hoặc các mô hình phân tích.
+  \item[Điều phối (orchestration).] Lập lịch, quản lý phụ thuộc giữa các tác vụ, thử lại khi lỗi và chạy bù (backfill).
+  \item[Lineage và metadata.] Ghi lại dữ liệu đến từ đâu, qua những bước biến đổi nào, để truy vết và đánh giá tác động khi có thay đổi.
+  \item[Giám sát và phục hồi.] Theo dõi tình trạng pipeline và có quy trình phục hồi khi lỗi (mục~\ref{sec:chat-luong-du-lieu}).
+\end{description}
+
+\subsection{Batch, streaming và các kiến trúc Lambda, Kappa}
+
+Xử lý batch tính toán trên một tập dữ liệu hữu hạn theo lịch, có độ trễ cao hơn nhưng đơn giản và dễ kiểm chứng. Xử lý streaming tính toán liên tục trên dữ liệu đến, cho độ trễ thấp nhưng phải giải quyết các vấn đề của dữ liệu không có điểm kết thúc như đến trễ, đến sai thứ tự và trùng lặp. Ở khía cạnh biến đổi dữ liệu, ETL biến đổi trước khi nạp vào kho, còn ELT nạp dữ liệu thô trước rồi biến đổi bên trong hệ thống lưu trữ; lakehouse thường thuận lợi cho cách tiếp cận ELT.
+
+Kiến trúc Lambda gồm ba lớp là batch, speed và serving~\cite{ericsson-lambda-kappa}, trong đó cùng một logic nghiệp vụ phải được cài đặt hai lần cho lớp batch và lớp speed. Kiến trúc Kappa do Jay Kreps đề xuất năm 2014 chỉ giữ hai lớp là xử lý luồng và serving~\cite{ericsson-lambda-kappa}; dữ liệu chỉ được xử lý lại khi mã xử lý thay đổi và cần tính lại kết quả. Điểm bị phê phán ở Lambda là việc phải duy trì hai bản mã cho cùng một kết quả trên hai hệ thống phân tán khác nhau.
+
+Lakehouse làm giảm sự đối lập này: Delta Lake được thiết kế để các bảng dùng chung có thể thay thế các hệ thống lake, warehouse và lưu trữ streaming tách rời~\cite{armbrust2020}. Một bảng có thể vừa là đích ghi của tác vụ streaming vừa là nguồn đọc của tác vụ batch, nhờ đó logic xử lý có thể dùng chung.
+
+\subsection{Đặc tính của một pipeline tin cậy}
+
+\begin{itemize}
+  \item \textbf{Idempotency.} Chạy lại cùng một tác vụ với cùng đầu vào cho cùng kết quả, không sinh bản ghi trùng; đây là nền tảng để thử lại khi lỗi mà không làm hỏng dữ liệu.
+  \item \textbf{Khả năng phát lại và chạy bù.} Nguồn dữ liệu hoặc lớp thô lưu đủ lâu để xử lý lại khi sửa lỗi hoặc đổi logic.
+  \item \textbf{Ngữ nghĩa giao nhận.} Có ba mức: at-most-once (có thể mất), at-least-once (không mất nhưng có thể trùng) và exactly-once. Trong hệ phân tán, exactly-once thường được hiểu là \emph{kết quả cuối cùng} như thể mỗi bản ghi được xử lý đúng một lần, đạt được bằng at-least-once cộng với xử lý idempotent hoặc giao dịch, chứ không phải mỗi thông điệp được truyền vật lý đúng một lần~\cite{kleppmann2017}. Bảo đảm đầu–cuối phụ thuộc vào cả chuỗi thành phần, không chỉ một thành phần (xem mục~\ref{sec:mqtt-kafka-spark}).
+  \item \textbf{Hợp đồng dữ liệu (data contract).} Thỏa thuận về schema, ý nghĩa và đơn vị của từng trường giữa nguồn và pipeline, để thay đổi ở nguồn không âm thầm làm hỏng phía sau.
+  \item \textbf{Khả năng quan sát và phục hồi.} Có chỉ số, cảnh báo và quy trình xử lý lỗi (mục~\ref{sec:chat-luong-du-lieu}).
+\end{itemize}
+
+\subsection{Điều phối tác vụ}
+
+Điều phối quản lý các tác vụ của pipeline dưới dạng đồ thị có hướng không chu trình (DAG), trong đó mỗi nút là một tác vụ và mỗi cạnh là một phụ thuộc. Bộ điều phối chịu trách nhiệm lập lịch theo thời gian hoặc theo sự kiện, đảm bảo thứ tự thực hiện, thử lại khi lỗi, ghi nhật ký chạy và hỗ trợ chạy bù cho các khoảng thời gian bị bỏ sót. Các tác vụ streaming chạy liên tục thường do engine streaming tự quản lý, trong khi bộ điều phối chủ yếu quản lý các tác vụ batch và các bước kiểm tra, tổng hợp.
+
+%% ------------------------------------------------------------
+\section{Truyền thông điệp và xử lý luồng}
+\label{sec:mqtt-kafka-spark}
+
+Mục này giới thiệu các thành phần phổ biến trong chuỗi từ thiết bị IoT đến lakehouse ở mức khái niệm; việc chọn thành phần nào cho hệ thống được trình bày ở Chương~3.
+
+\subsection{MQTT}
+
+MQTT là giao thức nhắn tin nhẹ theo mô hình publish/subscribe, được thiết kế cho thiết bị có tài nguyên hạn chế và mạng không ổn định. Thiết bị (publisher) gửi thông điệp đến một \emph{topic} trên broker, còn các bên quan tâm (subscriber) đăng ký topic để nhận. Topic có cấu trúc phân cấp, chẳng hạn một đường dẫn gồm khu vực, quận và mã trạm.
+
+MQTT có ba mức bảo đảm giao (QoS): QoS~0 (tối đa một lần, có thể mất), QoS~1 (ít nhất một lần, có thể trùng) và QoS~2 (đúng một lần) với quy trình bắt tay nhiều bước PUBLISH, PUBREC, PUBREL, PUBCOMP~\cite{mqtt5}. Mức QoS cao hơn đổi lấy độ trễ và chi phí cao hơn. Cần lưu ý giới hạn của QoS~2: bảo đảm exactly-once chỉ áp dụng trong phạm vi một chặng giao thức MQTT giữa hai bên gửi và nhận. Nó không tự động bảo đảm mỗi bản ghi chỉ xuất hiện một lần từ cảm biến đến lakehouse hoặc công cụ BI, vì còn các chặng khác (chuyển tiếp sang hệ thống khác, xử lý, ghi vào bảng) và các nguyên nhân gây trùng ngoài giao thức, ví dụ thiết bị gửi lại cùng một phép đo.
+
+\subsection{Apache Kafka}
+
+Apache Kafka là nền tảng truyền dữ liệu dựa trên log phân tán. Thông điệp được ghi nối tiếp vào các \emph{partition} của một \emph{topic} và được giữ lại theo thời gian cấu hình, nên nhiều consumer có thể đọc độc lập và đọc lại từ một vị trí (\emph{offset}) bất kỳ. Các consumer thuộc cùng một nhóm chia nhau các partition để xử lý song song. Khả năng lưu giữ và đọc lại làm Kafka phù hợp làm lớp đệm trước lớp Bronze và là nền tảng cho kiến trúc Kappa. Kafka có các cơ chế producer idempotent và giao dịch để hỗ trợ exactly-once trong phạm vi Kafka; bảo đảm này không tự động mở rộng ra các hệ thống bên ngoài.
+
+Trong thực tế hai công nghệ thường được ghép lại: thiết bị gửi qua MQTT, broker MQTT chuyển tiếp vào Kafka để xử lý luồng. Miletić và cộng sự~\cite{miletic2023} trình bày cách tiếp cận mô hình hóa quá trình truyền luồng dữ liệu từ hệ thống IoT vào Kafka thông qua giao thức MQTT, và đề xuất kiến trúc cho các dịch vụ môi trường thông minh như giám sát chất lượng không khí.
+
+\subsection{Spark Structured Streaming}
+
+Spark Structured Streaming coi luồng dữ liệu như một bảng được thêm dòng liên tục, cho phép dùng cùng API DataFrame và SQL như xử lý batch. Engine xử lý luồng theo từng lô nhỏ (micro-batch), dùng \emph{checkpoint} để lưu tiến độ và offset đã xử lý nhằm khôi phục khi lỗi, và hỗ trợ cửa sổ thời gian cùng \emph{watermark} để xử lý dữ liệu đến trễ (mục~\ref{sec:chuoi-thoi-gian}).
+
+Về ngữ nghĩa giao nhận, không nên khẳng định Spark kết hợp với Delta Lake tự động bảo đảm exactly-once cho toàn bộ pipeline. Tài liệu của Spark~\cite{spark-ss} cho biết Structured Streaming có thể đạt exactly-once đầu–cuối khi hội đủ các điều kiện: nguồn có thể phát lại, engine ghi lại offset bằng checkpoint và write-ahead log, và đích ghi (sink) là idempotent. Delta Lake hỗ trợ ghi giao dịch và có hành động \texttt{txn} dùng để ghi nhận tiến độ của ứng dụng~\cite{deltaprotocol}, nhưng bảo đảm đầu-cuối vẫn phụ thuộc vào thiết kế của người xây dựng pipeline: quản lý offset, khả năng phát lại của nguồn, tính idempotent của đích ghi và xử lý trùng ở mức dữ liệu. Với cách ghi \texttt{foreachBatch}, mỗi lô có thể bị thực thi lại khi lỗi; nếu logic ghi chưa được thiết kế chống trùng thì ngữ nghĩa mặc định chỉ là at-least-once~\cite{spark-ss}.
+
+\subsection{Bảo đảm exactly-once theo từng chặng}
+
+\begin{table}[H]
+\centering
+\caption{Các chặng của chuỗi dữ liệu và loại bảo đảm giao nhận thường gặp}
+\label{tab:chang-giao-nhan}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{3.2cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Chặng} & \textbf{Cơ chế bảo đảm} & \textbf{Giới hạn cần lưu ý} \\
+\hline
+Thiết bị $\rightarrow$ broker MQTT & QoS 0, 1 hoặc 2 & QoS~2 chỉ trong phạm vi một chặng; thiết bị gửi lại cùng phép đo vẫn tạo bản ghi trùng \\
+\hline
+Broker MQTT $\rightarrow$ Kafka & Phụ thuộc cách chuyển tiếp và cấu hình & Có thể tạo trùng nếu chuyển tiếp thử lại \\
+\hline
+Kafka $\rightarrow$ Spark & Offset và checkpoint, nguồn có thể phát lại~\cite{spark-ss} & Phụ thuộc nguồn lưu giữ đủ lâu và checkpoint không bị mất \\
+\hline
+Spark $\rightarrow$ bảng lakehouse & Ghi giao dịch, ghi idempotent & \texttt{foreachBatch} có thể thực thi lại nếu chưa thiết kế chống trùng \\
+\hline
+Toàn chuỗi & Khóa duy nhất của bản ghi và khử trùng lặp ở dữ liệu & Bảo đảm đầu–cuối là tính chất của cả chuỗi, không của một thành phần \\
+\hline
+\end{tabularx}
+\end{table}
+
+Từ bảng trên, cách tiếp cận thực tế là thiết kế pipeline sao cho kết quả đúng ngay cả khi có bản ghi được giao nhiều lần: gán khóa duy nhất cho mỗi bản ghi, khử trùng lặp theo khóa ở lớp làm sạch và ghi vào đích theo cách idempotent.
+
+%% ------------------------------------------------------------
+\section{Mô hình hóa dữ liệu cho tầng phân tích}
+\label{sec:mo-hinh-du-lieu}
+
+\subsection{Mô hình chiều}
+
+Mô hình chiều (dimensional modeling) của Kimball~\cite{kimball2013} tổ chức dữ liệu phân tích thành bảng fact và bảng dimension. Bảng fact ghi các sự kiện đo lường, mỗi dòng ứng với một đơn vị chi tiết gọi là \emph{grain}. Bảng dimension mô tả ngữ cảnh của sự kiện như thời gian, địa điểm, thiết bị. Bước quan trọng nhất là xác định grain trước, sau đó mới chọn các dimension và measure phù hợp với grain đó. Sơ đồ hình sao (star schema) gồm một fact ở giữa và các dimension xung quanh cho phép truy vấn đơn giản và nhanh.
+
+\subsection{Tính cộng của các đại lượng đo}
+
+Measure trong bảng fact được phân loại theo khả năng cộng dồn: \emph{additive} (cộng được qua mọi chiều), \emph{semi-additive} (cộng được qua một số chiều nhưng không qua chiều khác, ví dụ số dư tài khoản không cộng qua thời gian) và \emph{non-additive} (không cộng được, như tỉ lệ hoặc giá trị trung bình)~\cite{kimball2013}. Phân loại này quyết định phép tổng hợp đúng khi gộp dữ liệu theo thời gian hoặc theo địa điểm.
+
+Dữ liệu quan trắc môi trường chủ yếu thuộc nhóm đại lượng không cộng được. Nồng độ chất ô nhiễm, chỉ số AQI và nhiệt độ không được cộng qua thời gian hoặc qua các trạm, vì tổng của chúng không có ý nghĩa vật lý; cần chọn phép tổng hợp phù hợp như trung bình, cực đại hoặc tính lại theo quy định của chuẩn AQI.
+
+\begin{table}[H]
+\centering
+\caption{Phép tổng hợp thường dùng cho các đại lượng quan trắc}
+\label{tab:tong-hop}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{3.4cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Đại lượng} & \textbf{Tính cộng} & \textbf{Phép tổng hợp thường dùng} \\
+\hline
+Nồng độ chất ô nhiễm (\pmhai, \pmmuoi, CO, \noxd, \sox, \ozone) & Không cộng được & Trung bình theo cửa sổ thời gian; cực đại trong một số trường hợp theo quy định của chuẩn AQI \\
+\hline
+Chỉ số AQI & Không cộng được & Tính theo quy định của chuẩn (lấy giá trị lớn nhất trong các chỉ số thành phần); không lấy trung bình các AQI giờ để thay cho AQI ngày \\
+\hline
+Nhiệt độ, độ ẩm, áp suất & Không cộng được & Trung bình, nhỏ nhất, lớn nhất \\
+\hline
+Tốc độ gió & Không cộng được & Trung bình, lớn nhất \\
+\hline
+Hướng gió & Đại lượng góc, không lấy trung bình số học trực tiếp & Phương pháp dành cho đại lượng góc, ví dụ trung bình vector \\
+\hline
+Lượng mưa & Cộng được theo thời gian khi là lượng tích lũy trong từng khoảng & Tổng theo cửa sổ thời gian \\
+\hline
+Số mẫu, số mẫu hợp lệ & Cộng được & Đếm \\
+\hline
+\end{tabularx}
+\\[2pt]
+{\footnotesize Nguồn: tổng hợp từ kiến thức nền; riêng phép tính AQI theo~\cite{tcmt1459}.}
+\end{table}
+
+\subsection{Fact tổng hợp theo cửa sổ thời gian}
+
+Khi tổng hợp dữ liệu quan trắc theo giờ, grain của fact cần được phát biểu rõ, chẳng hạn \emph{một trạm trong một cửa sổ giờ}. Từ grain này, mô hình phải trả lời được các câu hỏi sau:
+
+\begin{itemize}
+  \item cửa sổ giờ được xác định thế nào (thời điểm bắt đầu và kết thúc, theo múi giờ nào);
+  \item giờ thiếu hoặc chưa đủ dữ liệu được xử lý ra sao, và có cần gắn cờ thể hiện chất lượng;
+  \item dữ liệu đến muộn được xử lý thế nào, và có cho phép tính lại kết quả đã công bố;
+  \item việc tái xử lý (chạy lại một khoảng thời gian) có sinh bản ghi trùng hay ghi đè đúng cửa sổ;
+  \item kết quả AQI gắn với phiên bản của chuẩn và bảng ngưỡng nào.
+\end{itemize}
+
+Để trả lời các câu hỏi trên, bảng fact tổng hợp thường cần các thuộc tính như thời điểm bắt đầu và kết thúc cửa sổ (\texttt{window\_start}, \texttt{window\_end}), số mẫu thu được (\texttt{sample\_count}), số mẫu hợp lệ (\texttt{valid\_sample\_count}), cờ chất lượng (\texttt{quality\_flag}), và chuẩn cùng phiên bản AQI đã áp dụng (\texttt{aqi\_standard}, \texttt{aqi\_version}). Đây là các cân nhắc về nguyên tắc; lược đồ cụ thể của hệ thống được xác định ở Chương~3.
+
+\subsection{Dimension thay đổi theo thời gian}
+
+Thuộc tính của dimension có thể thay đổi theo thời gian, ví dụ vị trí hoặc loại cảm biến của một trạm. Kỹ thuật \emph{slowly changing dimension} loại~2 xử lý việc này bằng cách giữ nhiều dòng cho cùng một đối tượng, mỗi dòng có khoảng thời gian hiệu lực, để fact quá khứ vẫn liên kết với đúng phiên bản thuộc tính tại thời điểm đó~\cite{kimball2013}. Tương tự, các bảng tham chiếu như bảng ngưỡng AQI nên có khái niệm phiên bản để có thể tính lại kết quả khi chuẩn thay đổi.
+
+%% ------------------------------------------------------------
+\section{Dữ liệu chuỗi thời gian}
+\label{sec:chuoi-thoi-gian}
+
+\subsection{Dấu thời gian và múi giờ}
+
+Mỗi phép đo cần có dấu thời gian (timestamp). Cần phân biệt: \emph{event time} (thời điểm cảm biến thực hiện phép đo), \emph{ingestion time} (thời điểm hệ thống nhận) và \emph{processing time} (thời điểm hệ thống xử lý). Các phân tích phản ánh hiện tượng thực tế cần dựa trên event time. Nên ghi timestamp theo chuẩn ISO~8601 kèm độ lệch múi giờ, ví dụ \texttt{2026-01-15T08:00:00+07:00}, và lưu thống nhất theo một quy ước (ví dụ UTC) rồi chuyển sang giờ địa phương khi hiển thị hoặc khi tính các chỉ số gắn với ngày theo giờ địa phương. Cần lưu ý đồng hồ của thiết bị có thể bị lệch so với đồng hồ hệ thống.
+
+\subsection{Tần suất lấy mẫu, dữ liệu thiếu và không đều}
+
+Tần suất lấy mẫu (sampling frequency) của các nguồn có thể khác nhau; trong thực tế dữ liệu còn có thể thiếu do thiết bị lỗi hoặc mất kết nối, và khoảng cách giữa các mẫu có thể không đều. Khi tổng hợp, cần xác định số mẫu tối thiểu để một cửa sổ được coi là đủ dữ liệu, và ghi nhận số mẫu thực tế để người dùng biết độ tin cậy của kết quả.
+
+\subsection{Cửa sổ tổng hợp}
+
+Các phép tổng hợp theo thời gian dùng \emph{cửa sổ} (window). Cửa sổ rơi (tumbling) chia thời gian thành các đoạn liền kề không chồng lấn, ví dụ từng giờ; cửa sổ trượt (sliding) cho phép các đoạn chồng lấn, ví dụ trung bình 8 giờ gần nhất được cập nhật mỗi giờ. Điều quan trọng là cửa sổ phải khớp với định nghĩa của chỉ số. Chẳng hạn, ``ngày'' trong tính toán \vnaqi{} được định nghĩa là khoảng từ 01:00 đến 00:00 hôm sau~\cite{tcmt1459}, không trùng với ngày dương lịch bắt đầu từ 00:00.
+
+\subsection{Dữ liệu đến muộn, watermark và khử trùng lặp}
+
+Dữ liệu có thể đến muộn hoặc sai thứ tự khi mạng chậm hoặc thiết bị gửi bù sau khi mất kết nối. Một gói của giờ trước đến muộn vẫn phải được tính vào đúng giờ của nó. \emph{Watermark} là cơ chế ước lượng thời điểm mà sau đó hệ thống coi như không còn dữ liệu trễ của một cửa sổ, từ đó quyết định khi nào chốt kết quả và khi nào giải phóng trạng thái. Chọn độ trễ cho phép của watermark là sự đánh đổi giữa độ đầy đủ của kết quả và độ trễ của nó; nền tảng lý thuyết của các khái niệm này được trình bày trong mô hình Dataflow~\cite{akidau2015}.
+
+Gói tin trùng là vấn đề thứ hai. Giao thức truyền tin thường đảm bảo giao ít nhất một lần nên cùng một gói có thể đến nhiều lần. Cách xử lý chung là xác định khóa duy nhất cho mỗi phép đo, ví dụ tổ hợp mã trạm, loại phép đo và event time, hoặc một mã gói do thiết bị sinh, rồi loại trùng theo khóa này ở lớp làm sạch.
+
+%% ------------------------------------------------------------
+\section{Chất lượng không khí, dữ liệu thời tiết và chỉ số AQI}
+\label{sec:aqi}
+
+\subsection{Các chất ô nhiễm}
+
+Hệ thống quan trắc thường theo dõi bụi mịn \pmhai{} và \pmmuoi{} (đo bằng \ugm), cùng các khí carbon monoxide (CO), nitrogen dioxide (\noxd), sulfur dioxide (\sox) và ozone (\ozone). Đây cũng là sáu thông số được dùng để tính \vnaqi{} theo hướng dẫn của Tổng cục Môi trường~\cite{tcmt1459}.
+
+\subsection{Dữ liệu thời tiết}
+
+Dữ liệu thời tiết gồm các trường như nhiệt độ, độ ẩm, áp suất, tốc độ và hướng gió, lượng mưa. Các trường này không tham gia công thức AQI nhưng hữu ích để giải thích biến động của chất lượng không khí; chẳng hạn một hệ thống quan trắc \vnaqi{} trong nước đã tích hợp đo nhiệt độ, độ ẩm và áp suất cùng các thông số ô nhiễm~\cite{thanh2021}.
+
+Cần phân biệt \emph{dữ liệu quan trắc} (giá trị đo thực tế tại một địa điểm và thời điểm) với \emph{dữ liệu dự báo} (giá trị ước lượng cho tương lai từ mô hình); hai loại có chu kỳ cập nhật, độ phân giải và độ tin cậy khác nhau và không nên trộn lẫn trong cùng một cột. Khi kết hợp dữ liệu thời tiết với dữ liệu AQI, cần đồng bộ thời gian: thống nhất múi giờ, cửa sổ tổng hợp và quy ước gán nhãn thời gian (đầu hay cuối cửa sổ), vì nguồn thời tiết và nguồn quan trắc không khí có thể có chu kỳ cập nhật khác nhau.
+
+\subsection{\vnaqi{} theo Quyết định 1459/QĐ-TCMT}
+
+Chỉ số chất lượng không khí Việt Nam (\vnaqi{}) được tính toán và công bố theo Hướng dẫn kỹ thuật ban hành kèm Quyết định 1459/QĐ-TCMT ngày 12/11/2019 của Tổng cục Môi trường~\cite{tcmt1459}. Văn bản hướng dẫn tính từ dữ liệu quan trắc của trạm quan trắc không khí tự động, liên tục. Phần dưới đây tóm tắt các nội dung cốt lõi của văn bản.
+
+\paragraph{Yêu cầu đối với dữ liệu.} Thiết bị quan trắc phải được kiểm soát chất lượng hệ thống và đo lường theo quy định của pháp luật. Dữ liệu đưa vào tính toán phải đã qua xử lý, loại bỏ các giá trị sai lệch và đạt yêu cầu của quy trình đảm bảo, kiểm soát chất lượng số liệu~\cite{tcmt1459}. Các thông số dùng để tính gồm \sox, CO, \noxd, \ozone, \pmmuoi{} và \pmhai; phương pháp bắt buộc phải có tối thiểu một trong hai thông số \pmmuoi{} hoặc \pmhai{}. Với mỗi trạm, chỉ số thông số $\mathrm{AQI}_x$ được tính cho từng thông số, và AQI cuối cùng là giá trị lớn nhất trong các $\mathrm{AQI}_x$. Giá trị AQI được làm tròn thành số nguyên~\cite{tcmt1459}.
+
+\paragraph{Dữ liệu đầu vào theo thời gian trung bình.} \vnaqi{} gồm AQI giờ ($\mathrm{AQI}_h$) và AQI ngày ($\mathrm{AQI}_d$). Số liệu sử dụng là giá trị quan trắc trung bình 1 giờ, trung bình 8 giờ và trung bình 24 giờ~\cite{tcmt1459}.
+
+\paragraph{Giá trị Nowcast cho \pmhai{} và \pmmuoi{}.} Với hai thông số bụi, AQI giờ không dùng trực tiếp trung bình 1 giờ mà dùng giá trị Nowcast, là trung bình có trọng số của 12 giá trị trung bình 1 giờ gần nhất~\cite{tcmt1459}. Gọi $c_1, c_2, \ldots, c_{12}$ là các giá trị trung bình 1 giờ, trong đó $c_1$ là giờ hiện tại và $c_i$ là giá trị cách $i-1$ giờ so với hiện tại. Trọng số được tính như sau~\cite{tcmt1459,thanh2021}:
+\begin{equation}
+  w^{*} = \frac{c_{\min}}{c_{\max}}, \qquad
+  w =
+  \begin{cases}
+    \tfrac{1}{2}, & w^{*} \le \tfrac{1}{2},\\[2pt]
+    w^{*}, & w^{*} > \tfrac{1}{2},
+  \end{cases}
+  \label{eq:nowcast-w}
+\end{equation}
+\begin{equation}
+  \mathrm{Nowcast} = \frac{\sum_{i=1}^{12} w^{\,i-1}\, c_i}{\sum_{i=1}^{12} w^{\,i-1}},
+  \label{eq:nowcast}
+\end{equation}
+trong đó $c_{\min}$ và $c_{\max}$ là giá trị nhỏ nhất và lớn nhất trong 12 giá trị trung bình 1 giờ. Nếu $c_i$ không có giá trị thì trọng số tương ứng được lấy bằng 0. Chỉ tính được Nowcast khi có dữ liệu của ít nhất 2 trong 3 giá trị $c_1, c_2, c_3$; ngược lại coi như không có dữ liệu~\cite{tcmt1459}.
+
+\paragraph{AQI thông số.} Với mỗi thông số $x$, nồng độ $C$ nằm giữa hai ngưỡng $BP_i$ và $BP_{i+1}$ của Bảng~\ref{tab:vn-bp} thì chỉ số thông số được nội suy tuyến tính:
+\begin{equation}
+  \mathrm{AQI}_x = \frac{I_{i+1} - I_i}{BP_{i+1} - BP_i}\,\bigl(C - BP_i\bigr) + I_i,
+  \label{eq:aqi-x}
+\end{equation}
+trong đó $I_i$ và $I_{i+1}$ là các mức chỉ số ứng với $BP_i$ và $BP_{i+1}$. Với AQI giờ, $C$ là giá trị trung bình 1 giờ của thông số \sox, CO, \noxd{} và \ozone{} (\ozone{} dùng cột ngưỡng trung bình 1 giờ), còn với \pmhai{} và \pmmuoi{} thì $C$ là giá trị Nowcast~\cite{tcmt1459}. AQI giờ tổng hợp là $\mathrm{AQI}_h = \max_x \mathrm{AQI}_x$.
+
+\begin{table}[H]
+\centering
+\caption{Giá trị $BP_i$ theo thông số trong \vnaqi{} (đơn vị: \ugm)}
+\label{tab:vn-bp}
+\small
+\setlength{\tabcolsep}{4pt}
+
+\begin{tabular}{|c|c|r|r|r|r|r|r|r|}
+\hline
+$i$ & $I_i$ & \ozone{} (1 giờ) & \ozone{} (8 giờ) & CO & \sox & \noxd & \pmmuoi & \pmhai \\
+\hline
+1 & 0   & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\
+\hline
+2 & 50  & 160 & 100 & 10.000 & 125 & 100 & 50 & 25 \\
+\hline
+3 & 100 & 200 & 120 & 30.000 & 350 & 200 & 150 & 50 \\
+\hline
+4 & 150 & 300 & 170 & 45.000 & 550 & 700 & 250 & 80 \\
+\hline
+5 & 200 & 400 & 210 & 60.000 & 800 & 1.200 & 350 & 150 \\
+\hline
+6 & 300 & 800 & 400 & 90.000 & 1.600 & 2.350 & 420 & 250 \\
+\hline
+7 & 400 & 1.000 & -- & 120.000 & 2.100 & 3.100 & 500 & 350 \\
+\hline
+8 & 500 & $\ge$1.200 & -- & $\ge$150.000 & $\ge$2.630 & $\ge$3.850 & $\ge$600 & $\ge$500 \\
+\hline
+\end{tabular}
+\\[2pt]
+{\footnotesize Nguồn: Bảng 2 của Quyết định 1459/QĐ-TCMT~\cite{tcmt1459}. Các giá trị ở mức $i=8$ ứng với chỉ số 500.}
+\end{table}
+
+
+\paragraph{AQI ngày.} $\mathrm{AQI}_d$ được tính từ các giá trị sau~\cite{tcmt1459}: với \pmhai{} và \pmmuoi{} là giá trị trung bình 24 giờ; với \ozone{} là giá trị trung bình 1 giờ lớn nhất trong ngày và giá trị trung bình 8 giờ lớn nhất trong ngày; với \sox, \noxd{} và CO là giá trị trung bình 1 giờ lớn nhất trong ngày. Trung bình 8 giờ là trung bình cộng của 8 giá trị trung bình 1 giờ liên tiếp. Trung bình 24 giờ là trung bình cộng các giá trị trung bình 1 giờ trong ngày, tính từ 01:00 đến 00:00 hôm sau. Công thức nội suy là \eqref{eq:aqi-x}. Trong ví dụ tính toán của văn bản, AQI của \ozone{} được tính riêng cho hai đại lượng (trung bình 1 giờ lớn nhất và trung bình 8 giờ lớn nhất, dùng cột ngưỡng tương ứng) rồi tham gia phép lấy giá trị lớn nhất. Văn bản cũng nêu rằng không tính AQI của \ozone{} theo trung bình 8 giờ khi giá trị này lớn hơn 400~\ugm{}; lúc đó chỉ tính theo trung bình 1 giờ lớn nhất trong ngày. $\mathrm{AQI}_d$ là giá trị lớn nhất trong các $\mathrm{AQI}_x$ ngày~\cite{tcmt1459}.
+
+Điểm cần lưu ý cho thiết kế hệ thống: trong phạm vi văn bản bản đọc được, quy định về số mẫu tối thiểu chỉ được nêu rõ cho Nowcast (ít nhất 2 trong 3 giờ gần nhất); văn bản không nêu tỉ lệ dữ liệu tối thiểu để một giờ hay một ngày được coi là đủ khi tính trung bình. Đây là điểm cần được quy ước và biện luận riêng ở Chương~3, thay vì gán cho văn bản.
+
+\paragraph{Thang đánh giá và công bố.} Giá trị AQI được ánh xạ sang sáu mức chất lượng không khí kèm màu cảnh báo (Bảng~\ref{tab:vn-muc}). Thông tin \vnaqi{} chỉ được công bố khi nguồn số liệu và kết quả tính toán đáp ứng các yêu cầu tính toán của hướng dẫn~\cite{tcmt1459}.
+
+
+\begin{table}[H]
+\centering
+\caption{Các mức \vnaqi{} và màu tương ứng}
+\label{tab:vn-muc}
+\small
+
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Khoảng giá trị AQI} &
+\textbf{Chất lượng không khí} &
+\textbf{Màu} \\
+\hline
+0-50 & Tốt & Xanh \\
+\hline
+51-100 & Trung bình & Vàng \\
+\hline
+101-150 & Kém & Da cam \\
+\hline
+151-200 & Xấu & Đỏ \\
+\hline
+201-300 & Rất xấu & Tím \\
+\hline
+301-500 & Nguy hại & Nâu \\
+\hline
+\end{tabular}
+\\[2pt]
+{\footnotesize Nguồn: Bảng 1 của Quyết định 1459/QĐ-TCMT~\cite{tcmt1459}.}
+\end{table}
+
+
+\subsection{US EPA AQI}
+
+Cơ quan Bảo vệ Môi trường Hoa Kỳ (US EPA) có hệ thống AQI riêng. EPA đã cập nhật AQI có hiệu lực từ ngày 6/5/2024, điều chỉnh một số ngưỡng theo mức chuẩn \pmhai{} hằng năm mới; cụ thể, ngưỡng của nhóm ``Good'' đối với \pmhai{} giảm từ 12,0 xuống 9,0~\ugm{}~\cite{epa2024}. Do thang, bảng ngưỡng và cách lấy trung bình của hai hệ thống khác nhau, không được dùng cách tính AQI của Mỹ thay cho \vnaqi{} khi áp dụng chuẩn Việt Nam. Khi cần so sánh hai chuẩn, mỗi chuẩn phải được tính độc lập theo văn bản gốc của nó; phần chi tiết của US AQI cần được lấy từ tài liệu hướng dẫn chính thức của EPA.
+
+%% ------------------------------------------------------------
+\section{Chất lượng dữ liệu và khả năng quan sát}
+\label{sec:chat-luong-du-lieu}
+
+\subsection{Kiểm tra chất lượng, làm sạch và quan sát hệ thống}
+
+Ba khái niệm dễ nhầm lẫn cần được phân biệt.
+\begin{itemize}
+  \item \textbf{Kiểm tra chất lượng dữ liệu (data quality checks)} là phát hiện dữ liệu không đạt yêu cầu bằng các quy tắc khai báo, ví dụ giá trị ngoài miền hợp lệ hoặc trường bắt buộc bị thiếu; kết quả là phép đo hoặc cảnh báo.
+  \item \textbf{Làm sạch dữ liệu (data cleaning)} là hành động sửa, loại bỏ hoặc gắn cờ dữ liệu có vấn đề, ví dụ loại bản ghi trùng hoặc đưa bản ghi lỗi sang nơi riêng để truy vết.
+  \item \textbf{Quan sát hệ thống (observability)} là khả năng hiểu trạng thái bên trong của pipeline qua các tín hiệu bên ngoài như độ trễ, thông lượng, số lỗi và nhật ký; nó trả lời câu hỏi pipeline có đang hoạt động đúng không, bổ sung cho việc dữ liệu có đúng không.
+\end{itemize}
+
+\subsection{Các chỉ số chất lượng và vận hành}
+
+\begin{table}[H]
+\centering
+\caption{Các chỉ số chất lượng dữ liệu và vận hành pipeline}
+\label{tab:chi-so-chat-luong}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{2.6cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Chỉ số} & \textbf{Ý nghĩa} & \textbf{Cách đo điển hình} \\
+\hline
+Completeness (đầy đủ) & Dữ liệu có đủ so với kỳ vọng không & Tỉ lệ số bản ghi nhận được trên số bản ghi kỳ vọng theo tần suất lấy mẫu \\
+\hline
+Validity (hợp lệ) & Giá trị có nằm trong miền và định dạng cho phép không & Tỉ lệ bản ghi qua được các quy tắc miền giá trị, kiểu dữ liệu \\
+\hline
+Uniqueness (duy nhất) & Có bản ghi trùng không & Số bản ghi trùng khóa duy nhất \\
+\hline
+Consistency (nhất quán) & Dữ liệu có mâu thuẫn giữa các nguồn, các lớp không & Đối chiếu số liệu giữa các lớp hoặc với tham chiếu \\
+\hline
+Freshness (độ mới) & Dữ liệu mới nhất cũ đến đâu & Khoảng cách từ event time của bản ghi mới nhất đến hiện tại \\
+\hline
+Latency (độ trễ) & Thời gian từ khi sinh dữ liệu đến khi sẵn sàng sử dụng & Độ trễ đầu–cuối, tính theo phân vị \\
+\hline
+Throughput (thông lượng) & Lượng dữ liệu xử lý được trong một đơn vị thời gian & Số bản ghi hoặc số byte mỗi giây \\
+\hline
+\end{tabularx}
+\\[2pt]
+{\footnotesize Nguồn: tổng hợp từ kiến thức nền về quản trị chất lượng dữ liệu.}
+\end{table}
+
+\subsection{Lỗi đặc trưng của dữ liệu cảm biến}
+
+Dữ liệu cảm biến IoT có các lỗi điển hình: giá trị thiếu do cảm biến hoặc đường truyền, ngoại lệ (spike) do nhiễu, giá trị kẹt không đổi trong thời gian dài, trôi số liệu theo thời gian, mất kết nối của cả trạm, gói tin trùng và gói tin đến trễ hoặc sai thứ tự. Kersting và cộng sự~\cite{kersting2017} đề xuất kiến trúc IoT cho dữ liệu ô nhiễm không khí dạng luồng, xử lý các vấn đề như dữ liệu thiếu và đồng bộ hóa. Nhóm lỗi này là lý do chất lượng dữ liệu phải được kiểm soát ở nhiều lớp thay vì chỉ ở đầu vào.
+
+\subsection{Công cụ và phương pháp}
+
+Các công cụ kiểm tra chất lượng dữ liệu cho phép khai báo quy tắc dưới dạng mã và chạy chúng trong pipeline kèm báo cáo kết quả; Great Expectations và Deequ là các ví dụ. Về quan sát hệ thống, các tín hiệu thường được thu thập gồm chỉ số (độ trễ, số bản ghi lỗi, độ lệch offset của consumer), nhật ký và lineage để truy vết nguồn gốc dữ liệu. Việc lựa chọn công cụ và ngưỡng cảnh báo cụ thể thuộc phần thiết kế ở Chương~3.
+
+%% ------------------------------------------------------------
+\section{Các nghiên cứu liên quan}
+\label{sec:lien-quan}
+
+Bảng~\ref{tab:lien-quan} tóm tắt các công trình liên quan đã khảo sát.
+
+\begin{table}[H]
+\centering
+\caption{Một số công trình liên quan}
+\label{tab:lien-quan}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{3.1cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Công trình} & \textbf{Nội dung chính} & \textbf{Điểm liên quan} \\
+\hline
+Miletić và cộng sự (2023)~\cite{miletic2023} & Mô hình hóa quá trình truyền luồng dữ liệu từ hệ thống IoT vào Apache Kafka qua giao thức MQTT; đề xuất hạ tầng và kiến trúc cho dịch vụ môi trường thông minh như giám sát chất lượng không khí & Cách ghép MQTT với Kafka cho dữ liệu IoT \\
+\hline
+Kersting và cộng sự (2017)~\cite{kersting2017} & Kiến trúc IoT cho dữ liệu ô nhiễm không khí dạng luồng, giải quyết dữ liệu thiếu và đồng bộ hóa & Các vấn đề của dữ liệu cảm biến dạng luồng \\
+\hline
+ESTemd~\cite{estemd} & Framework xử lý phân tán cho giám sát môi trường dựa trên Apache Kafka Streaming & Thiết kế pipeline streaming cho dữ liệu môi trường \\
+\hline
+Jesi, Odorizzi, Mazzini (2025)~\cite{jesi2025} & Pipeline thu nhận dữ liệu IoT của dự án Emilia Romagna Air Quality: Kafka thu thập, Spark biến đổi, kiểm tra và chuẩn hóa vào data lake dựa trên Apache Iceberg; kiểm tra toàn vẹn tham chiếu ngay trong các job Spark vì data lake không có cơ chế ràng buộc toàn vẹn gốc & Chuỗi công nghệ và lớp kiểm tra chất lượng gần với kiến trúc lakehouse \\
+\hline
+Vũ Vân Thanh và cộng sự (2021)~\cite{thanh2021} & Hệ thống IoT quan trắc tự động: trạm cảm biến không dây gửi dữ liệu lên web server qua mạng 3G/4G, tính \vnaqi{} giờ (có Nowcast cho bụi) theo Quyết định 1459/QĐ-TCMT, hiển thị trên website, ứng dụng di động và bản đồ số & Hiện thực hóa \vnaqi{} từ dữ liệu cảm biến trong nước \\
+\hline
+\end{tabularx}
+\end{table}
+
+Các công trình trên tập trung vào thu thập, truyền tải và xử lý dữ liệu; một số đã dùng data lake dựa trên định dạng bảng mở~\cite{jesi2025}, và công trình trong nước~\cite{thanh2021} dừng ở hệ thống quan trắc và tính \vnaqi{} với tần suất gửi dữ liệu thấp. Trong số các kết quả đã tìm được, chưa thấy công trình nào đặt trọng tâm vào đánh giá khả năng mở rộng của kiến trúc lakehouse cho dữ liệu chất lượng không khí; đây là nhận định sơ bộ, cần được kiểm tra thêm trên các cơ sở dữ liệu học thuật trước khi đưa ra khẳng định cuối cùng.
+
+%% ------------------------------------------------------------
+\section{Tổng kết chương}
+\label{sec:tong-ket-ch2}
+
+Chương này đã trình bày các khái niệm và nguyên lý làm nền cho phần thiết kế. Về kiến trúc, lakehouse kết hợp khả năng lưu trữ dữ liệu thô, định dạng mở của data lake với giao dịch và quản trị của warehouse nhờ lớp bảng có nhật ký giao dịch; kiến trúc Medallion tổ chức dữ liệu thành các lớp Bronze, Silver và Gold. Về pipeline, một hệ thống tin cậy cần được nhìn như chuỗi các lớp chức năng từ thu nhận đến phục vụ, kèm điều phối, giám sát và phục hồi, với các tính chất như idempotency, khả năng phát lại và ngữ nghĩa giao nhận được phân tích theo từng chặng thay vì giả định bảo đảm đầu–cuối.
+
+Về dữ liệu, mô hình chiều đòi hỏi xác định grain và phép tổng hợp phù hợp với tính chất không cộng được của các đại lượng môi trường; dữ liệu chuỗi thời gian đặt ra các vấn đề về dấu thời gian, múi giờ, cửa sổ tổng hợp, dữ liệu đến muộn và trùng lặp. Về lĩnh vực ứng dụng, \vnaqi{} theo Quyết định 1459/QĐ-TCMT có quy tắc riêng về dữ liệu đầu vào, Nowcast, AQI giờ, AQI ngày và các mức đánh giá, không thể thay bằng cách tính của chuẩn khác. Cuối cùng, chất lượng dữ liệu và khả năng quan sát là hai mặt cần được thiết kế song song.
+
+Các nội dung này là cơ sở để Chương~3 phân tích yêu cầu, lựa chọn công nghệ và thiết kế chi tiết hệ thống, gồm cấu hình nguồn dữ liệu, thiết kế các lớp Bronze, Silver và Gold, mô hình fact và dimension, các quy tắc kiểm tra chất lượng và chỉ số giám sát.
