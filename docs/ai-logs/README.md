@@ -7,6 +7,10 @@ throughout the project development process.
 - [Session_01](01-planning-and-research/Session_01_Planning_and_Research.md)
 - [Session_02](01-planning-and-research/Session_02_Theoretical_basis.md)
 
+## 2. System analysis and design
+- [Session_03](02-analysis-and-design/Session_03_Analysis_and_design.md)
+
+
 ##  Documentation Guidelines
 
 Each session should follow the standard template:
