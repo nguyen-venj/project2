@@ -1,0 +1,137 @@
+name: lakehouse-aq
+
+# Môi trường tuần 5: kho S3 (SILO), broker MQTT, Kafka (KRaft), Spark + Delta Lake.
+# Chạy:  docker compose up -d --build
+# Dừng:  docker compose down        (giữ dữ liệu)
+# Xóa dữ liệu: docker compose down -v   (CẨN THẬN: xóa toàn bộ dữ liệu trong các volume)
+
+services:
+  # ---------- Kho lưu trữ đối tượng tương thích S3 ----------
+  silo:
+    image: ${S3_IMAGE}
+    container_name: silo
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_USER}
+      MINIO_ROOT_PASSWORD: ${S3_PASSWORD}
+    ports:
+      - "9000:9000"   # S3 API
+      - "9001:9001"   # Web console
+    volumes:
+      - s3_data:/data
+    restart: unless-stopped
+
+  # Tạo bucket lần đầu (chạy xong thì thoát)
+  s3-init:
+    image: amazon/aws-cli:latest
+    container_name: s3-init
+    depends_on:
+      - silo
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_USER}
+      AWS_SECRET_ACCESS_KEY: ${S3_PASSWORD}
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until aws --endpoint-url http://silo:9000 s3 ls >/dev/null 2>&1; do
+          echo "Doi kho S3 san sang..."; sleep 2;
+        done
+        aws --endpoint-url http://silo:9000 s3 mb s3://${S3_BUCKET} || true
+        aws --endpoint-url http://silo:9000 s3 ls
+        echo "Kho S3 da san sang."
+    restart: "no"
+
+  # ---------- Broker MQTT phía thiết bị ----------
+  mosquitto:
+    image: ${MQTT_IMAGE}
+    container_name: mosquitto
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto_data:/mosquitto/data
+    restart: unless-stopped
+
+  # ---------- Lớp đệm luồng: Kafka (KRaft, một node) ----------
+  kafka:
+    image: ${KAFKA_IMAGE}
+    container_name: kafka
+    ports:
+      - "29092:29092"   # cổng cho client chạy trên máy host (localhost:29092)
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:9092,EXTERNAL://0.0.0.0:29092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_RETENTION_HOURS: 168
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  # Tạo topic thô theo thiết kế (5 phân đoạn, lưu giữ 7 ngày)
+  kafka-init:
+    image: ${KAFKA_IMAGE}
+    container_name: kafka-init
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists \
+          --topic aq.telemetry.raw --partitions 5 --replication-factor 1 \
+          --config retention.ms=604800000
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list
+    restart: "no"
+
+  # ---------- Spark + Delta Lake (chế độ local) và các script ----------
+  spark:
+    build: ./spark
+    container_name: spark
+    working_dir: /workspace
+    command: ["sleep", "infinity"]
+    environment:
+      S3_ENDPOINT: http://silo:9000
+      S3_ACCESS_KEY: ${S3_USER}
+      S3_SECRET_KEY: ${S3_PASSWORD}
+      S3_BUCKET: ${S3_BUCKET}
+      KAFKA_BOOTSTRAP: kafka:9092
+      MQTT_HOST: mosquitto
+      MQTT_PORT: "1883"
+    volumes:
+      - ./scripts:/workspace/scripts
+      - ./src:/workspace/src
+      - ivy_cache:/root/.ivy2
+    ports:
+      - "4040:4040"   # Spark UI (khi có job đang chạy)
+    depends_on:
+      silo:
+        condition: service_started
+      s3-init:
+        condition: service_completed_successfully
+      kafka-init:
+        condition: service_completed_successfully
+      mosquitto:
+        condition: service_started
+
+volumes:
+  s3_data:
+  mosquitto_data:
+  kafka_data:
+  ivy_cache:
