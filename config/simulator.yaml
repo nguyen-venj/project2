@@ -1,0 +1,50 @@
+# Cấu hình bộ giả lập IoT (tuần 6). Mọi giá trị đều là mặc định đề xuất, có thể sửa.
+# Tham số dòng lệnh (--stations, --interval, --seed, ...) ghi đè các giá trị ở đây.
+
+simulation:
+  interval_s: 5.0          # chu kỳ gửi gói của mỗi trạm (giây, mô phỏng)
+  seed: 42                 # hạt giống ngẫu nhiên: cùng hạt giống thì cùng dữ liệu gốc
+  speedup: 1.0             # 1 = thời gian thực; 60 = nhanh gấp 60 lần; 0 = chạy nhanh nhất có thể
+  utc_offset_hours: 7      # múi giờ địa phương (Việt Nam UTC+7, không có giờ mùa hè)
+  start_time: null         # thời điểm mô phỏng bắt đầu (ISO 8601, UTC), null = hiện tại
+  duration_s: null         # thời lượng mô phỏng (giây), null = chạy đến khi dừng
+  schema_ver: "1.0"
+
+mqtt:
+  host: mosquitto          # có thể ghi đè bằng biến môi trường MQTT_HOST
+  port: 1883
+  qos: 1
+  topic_template: "aq/{district_code}/{station_id}/telemetry"
+
+# Danh sách trạm. TẠM DÙNG 5 quận và tọa độ gần đúng: bạn thay bằng 5 quận đã chọn
+# (đồng thời điền Bảng 3.1 trong Chương 3). pm_scale là hệ số mức nền ô nhiễm của trạm.
+stations:
+  - {station_id: ST01, district_code: cau-giay, district_name: "Cầu Giấy", lat: 21.0362 , lon: 105.7906, scale: 1.00}
+  - {station_id: ST02, district_code: hai-ba-trung,   district_name: "Hai Bà Trưng",   lat: 21.0041, lon: 105.8438, scale: 0.90}
+  - {station_id: ST03, district_code: hoan-kiem,   district_name: "Hoàn Kiếm",   lat: 21.0285 , lon: 105.8542, scale: 1.20}
+  - {station_id: ST04, district_code: dong-da,  district_name: "Đống Đa",  lat: 21.0180, lon: 105.8290, scale: 1.10}
+  - {station_id: ST05, district_code: tay-ho,   district_name: "Tây Hồ ",   lat: 21.0680, lon: 105.8200, scale: 0.85}
+
+# Lỗi chèn có chủ đích. Các xác suất p_* tính theo từng gói tin; các lỗi tính theo thời gian
+# (stuck_per_day, offline_per_day) là số lần trung bình mỗi trạm mỗi ngày.
+faults:
+  enabled: true
+  p_miss: 0.01             # giá trị thiếu: 1-3 trường đặt null
+  p_spike: 0.005           # ngoại lệ: một chất ô nhiễm nhân với hệ số lớn
+  stuck_per_day: 2.0       # giá trị kẹt: số lần trung bình mỗi trạm mỗi ngày; một trường giữ nguyên trong stuck_duration_s
+  p_dup: 0.02              # gói trùng: gửi lại cùng packet_id
+  p_late: 0.03             # gói đến trễ: giữ nguyên event_time, gửi sau một độ trễ
+  p_invalid: 0.002         # giá trị ngoài miền vật lý (nồng độ âm, độ ẩm lớn hơn 100)
+  p_clock_skew: 0.001      # đồng hồ thiết bị lệch: event_time sai lệch vài phút đến một giờ
+  stuck_duration_s: [150, 600]
+  spike_factor: [3.0, 10.0]
+  late_delay_s: [5, 300]            # độ trễ thông thường (nằm trong watermark 10 phút)
+  late_beyond_fraction: 0.10        # tỉ lệ gói trễ vượt watermark
+  late_beyond_delay_s: [720, 1800]  # độ trễ của gói vượt watermark
+  dup_delay_s: [0, 5]
+  clock_skew_s: [600, 3600]
+  offline_per_day: 0.3              # số lần mất kết nối trung bình mỗi trạm mỗi ngày
+  offline_duration_s: [120, 600]    # trạm mất kết nối rồi gửi bù
+
+output:
+  sent_log_dir: data/sent_log       # nhật ký đối chứng các gói đã gửi

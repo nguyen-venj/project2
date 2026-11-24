@@ -5,7 +5,7 @@ Các bước:
   2. Spark Structured Streaming đọc Kafka, ghi vào bảng Delta (trigger availableNow, có checkpoint).
   3. Chạy lại bước 2 để kiểm tra khởi động lại từ checkpoint không sinh bản ghi trùng.
 
-Chạy:  docker compose exec spark python scripts/smoke_2_kafka_to_delta.py
+Chạy:  docker compose exec spark python scripts/smoke/smoke_2_kafka_to_delta.py
 Kết quả mong đợi: số dòng = 20 sau lần chạy thứ nhất và vẫn = 20 sau lần chạy thứ hai.
 Lưu ý: dùng thư mục dữ liệu và checkpoint riêng cho lần thử (smoke/...), xóa trước khi chạy để đếm đúng.
 """

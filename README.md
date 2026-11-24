@@ -1,0 +1,91 @@
+# Đồ án: Xây dựng lakehouse và đường ống dữ liệu theo dõi chất lượng không khí và thời tiết
+
+Hệ thống giả lập 5 trạm quan trắc IoT tại 5 quận ở Hà Nội, thu nhận dữ liệu qua MQTT và Kafka, lưu trữ theo kiến trúc lakehouse (Delta Lake, ba lớp Bronze, Silver, Gold), tính chỉ số VN_AQI, truy vấn và trực quan hóa, và đánh giá khả năng mở rộng.
+
+Thư mục này chứa toàn bộ đồ án: mã nguồn, môi trường chạy, báo cáo LaTeX, kế hoạch và nhật ký làm việc. Mỗi tuần chỉ cần bổ sung thêm file vào đúng chỗ (xem mục 4).
+
+## 1. Tiến độ theo tuần
+
+| Tuần | Nội dung | Trạng thái | Nơi lưu |
+| --- | --- | --- | --- |
+| 3–4 | Cơ sở lý thuyết (Chương 2) | Hoàn thành | `docs/report/chuong2_co_so_ly_thuyet.tex` |
+| 5 | Phân tích, thiết kế (Chương 3) và dựng môi trường | Hoàn thành | `docs/report/chuong3_phan_tich_thiet_ke.tex`, `docker-compose.yml`, `docs/weekly/tuan05_moi_truong.md` |
+| 6 | Bộ giả lập IoT, luồng MQTT sang Kafka | Hoàn thành | `src/simulator/`, `src/bridge/`, `docs/weekly/tuan06_gia_lap_iot.md` |
+| 7 | Bronze: thu nhận từ Kafka, đối soát gói gửi và nhận | Chưa bắt đầu | |
+| 8 | Silver: làm sạch, khử trùng lặp, watermark | Chưa bắt đầu | |
+| 9 | Gold: AQI, fact và dim, điều phối (MVP) | Chưa bắt đầu | |
+| 10 | Serving, dashboard, cảnh báo | Chưa bắt đầu | |
+| 11 | Chất lượng dữ liệu, giám sát, kiểm thử | Chưa bắt đầu | |
+| 12–13 | Đánh giá khả năng mở rộng | Chưa bắt đầu | |
+| 14–15 | Hoàn thiện báo cáo | Chưa bắt đầu | |
+| 16 | Slide, demo, đóng gói | Chưa bắt đầu | |
+
+Kế hoạch chi tiết: `docs/plan/Ke_hoach_do_an_2.docx`.
+
+## 2. Cấu trúc thư mục
+
+```
+Project2/
+  README.md                  # file này
+  docker-compose.yml         # mọi dịch vụ của hệ thống (thêm dịch vụ mới vào đây)
+  .env.example               # mẫu biến môi trường; sao chép thành .env (không đưa .env lên Git)
+  docker/                    # Dockerfile và cấu hình của từng dịch vụ
+    spark/  app/  mosquitto/
+  config/                    # file cấu hình (simulator.yaml; các tuần sau thêm cấu hình mới)
+  src/                       # mã nguồn, mỗi thành phần một thư mục con
+    simulator/  bridge/      # tuần 6 (tuần 7 trở đi: ingestion/, silver/, gold/, ...)
+  scripts/
+    smoke/                   # kiểm tra tích hợp môi trường (tuần 5)
+    ops/                     # công cụ vận hành, đối soát (reconcile_kafka.py, ...)
+  tests/                     # kiểm thử tự động (pytest)
+  data/                      # dữ liệu sinh ra khi chạy (không đưa lên Git)
+  docs/
+    plan/                    # kế hoạch làm việc
+    report/                  # báo cáo LaTeX: main.tex, chuongN_*.tex, tai_lieu_tham_khao.tex
+    weekly/                  # hướng dẫn và ghi chú từng tuần (tuanNN_*.md)
+    ai-logs/                 # nhật ký phiên làm việc có dùng AI (Session_NN_*.md, assets/)
+    review/                  # nhận xét, phản hồi cần xử lý
+```
+
+## 3. Bắt đầu nhanh (Windows PowerShell)
+
+Yêu cầu: Docker Desktop đang chạy (Compose v2), nên có 16 GB RAM.
+
+```powershell
+copy .env.example .env                  # lần đầu; đổi mật khẩu trong .env nếu muốn
+docker compose up -d --build
+docker compose ps -a                    # kiểm tra các dịch vụ
+docker compose exec spark python scripts/smoke/smoke_1_delta_s3.py
+docker compose exec spark python scripts/smoke/smoke_2_kafka_to_delta.py
+docker compose exec spark python scripts/smoke/smoke_3_mqtt.py
+docker compose run --rm --entrypoint python simulator -m pytest -q tests
+```
+
+Truy cập: giao diện kho S3 `http://localhost:9001`, Spark UI `http://localhost:4040` (khi có job chạy).
+
+## 4. Cách bổ sung công việc của một tuần mới
+
+1. **Mã nguồn:** tạo thư mục `src/<thành_phần>/`; kiểm thử trong `tests/`; công cụ vận hành đặt trong `scripts/ops/`.
+2. **Dịch vụ mới:** thêm vào `docker-compose.yml`; nếu cần image riêng, đặt Dockerfile ở `docker/<tên>/`; cấu hình ở `config/`; biến môi trường mới thêm vào `.env.example`.
+3. **Tài liệu tuần:** tạo `docs/weekly/tuanNN_<tên>.md` gồm: mục tiêu, thành phần mới, các bước chạy, tiêu chí hoàn thành, lưu ý. Lấy `tuan06_gia_lap_iot.md` làm mẫu.
+4. **Báo cáo:** viết chương mới thành `docs/report/chuongN_<tên>.tex`, thêm một dòng `\input{...}` vào `main.tex`; tài liệu tham khảo thêm vào `tai_lieu_tham_khao.tex`.
+5. **Nhật ký AI:** nếu tuần đó có dùng AI, tạo `docs/ai-logs/Session_NN_<tên>.md` theo `MAU_cau_truc_session.txt`; ảnh chụp màn hình cho vào `docs/ai-logs/assets/`.
+6. **Cập nhật bảng tiến độ ở mục 1** và commit.
+
+## 5. Quy ước
+
+- Tên file tuần dùng hai chữ số (`tuan07_...`); mã Python trong `src/` import theo tên gói (ví dụ `from simulator.model import ...`).
+- Không đưa lên Git: `.env`, `data/`, file biên dịch LaTeX (`.aux`, `.log`, `.pdf`...). Đã khai báo trong `.gitignore`.
+- Cặp phiên bản Spark 4.0.1, Delta Lake 4.0.1 và hadoop-aws 3.4.1 phải đổi cùng nhau (xem `docker/spark/Dockerfile` và `scripts/smoke/common.py`).
+- Kho S3 dùng SILO (bản fork cộng đồng của MinIO) vì MinIO đã ngừng phát hành image cộng đồng; cần nêu lý do này trong báo cáo (Chương 4).
+
+## 6. Git (gợi ý)
+
+```powershell
+git init
+git add .
+git commit -m "Tuan 6: bo gia lap IoT va bridge MQTT-Kafka"
+git tag tuan06
+```
+
+Mỗi tuần commit một lần và gắn tag `tuanNN` để có thể quay lại mốc cũ khi cần.

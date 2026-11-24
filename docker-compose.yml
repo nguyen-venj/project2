@@ -1,5 +1,6 @@
 name: lakehouse-aq
 
+# Môi trường dùng chung cho cả đồ án (thư mục gốc). Tuần 5: hạ tầng; tuần 6: bridge, simulator.
 # Môi trường tuần 5: kho S3 (SILO), broker MQTT, Kafka (KRaft), Spark + Delta Lake.
 # Chạy:  docker compose up -d --build
 # Dừng:  docker compose down        (giữ dữ liệu)
@@ -49,7 +50,7 @@ services:
     ports:
       - "1883:1883"
     volumes:
-      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./docker/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - mosquitto_data:/mosquitto/data
     restart: unless-stopped
 
@@ -102,7 +103,7 @@ services:
 
   # ---------- Spark + Delta Lake (chế độ local) và các script ----------
   spark:
-    build: ./spark
+    build: ./docker/spark
     container_name: spark
     working_dir: /workspace
     command: ["sleep", "infinity"]
@@ -117,6 +118,7 @@ services:
     volumes:
       - ./scripts:/workspace/scripts
       - ./src:/workspace/src
+      - ./data:/workspace/data
       - ivy_cache:/root/.ivy2
     ports:
       - "4040:4040"   # Spark UI (khi có job đang chạy)
@@ -127,6 +129,47 @@ services:
         condition: service_completed_successfully
       kafka-init:
         condition: service_completed_successfully
+      mosquitto:
+        condition: service_started
+
+  # ---------- Tuần 6: bridge MQTT -> Kafka (chạy liên tục) ----------
+  bridge:
+    build: ./docker/app
+    container_name: bridge
+    working_dir: /workspace
+    command: ["python", "-u", "-m", "bridge.bridge"]
+    environment:
+      MQTT_HOST: mosquitto
+      MQTT_PORT: "1883"
+      KAFKA_BOOTSTRAP: kafka:9092
+      KAFKA_TOPIC: aq.telemetry.raw
+    volumes:
+      - ./src:/workspace/src
+    depends_on:
+      mosquitto:
+        condition: service_started
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # ---------- Tuần 6: bộ giả lập IoT (chạy theo yêu cầu, không tự khởi động) ----------
+  # Ví dụ:  docker compose run --rm simulator --stations 5 --interval 5 --duration 600 --speedup 10
+  simulator:
+    build: ./docker/app
+    profiles: ["sim"]
+    working_dir: /workspace
+    entrypoint: ["python", "-u", "-m", "simulator.main"]
+    environment:
+      MQTT_HOST: mosquitto
+      MQTT_PORT: "1883"
+    volumes:
+      - ./src:/workspace/src
+      - ./config:/workspace/config
+      - ./data:/workspace/data
+      - ./tests:/workspace/tests
+    depends_on:
       mosquitto:
         condition: service_started
 

@@ -1,0 +1,110 @@
+{
+  "config": {
+    "stations": 20,
+    "interval_s": 1.0,
+    "seed": 42,
+    "speedup": 5.0,
+    "duration_s": 300.0,
+    "faults_enabled": true,
+    "sim_start": "2026-11-24T08:40:48.914Z"
+  },
+  "unique_packets_generated": 6000,
+  "transmissions": 6123,
+  "pending_at_end": 98,
+  "flushed_on_exit": true,
+  "max_lag_s": 0.0,
+  "wall_seconds": 61.057,
+  "tag_counts": {
+    "clock_skew": 4,
+    "dup_copy": 123,
+    "flushed_on_exit": 98,
+    "invalid": 9,
+    "late": 177,
+    "late_beyond_watermark": 11,
+    "missing": 65,
+    "spike": 33
+  },
+  "per_station": {
+    "ST01": {
+      "generated": 300,
+      "transmissions": 305
+    },
+    "ST02": {
+      "generated": 300,
+      "transmissions": 306
+    },
+    "ST03": {
+      "generated": 300,
+      "transmissions": 304
+    },
+    "ST04": {
+      "generated": 300,
+      "transmissions": 307
+    },
+    "ST05": {
+      "generated": 300,
+      "transmissions": 305
+    },
+    "ST06": {
+      "generated": 300,
+      "transmissions": 306
+    },
+    "ST07": {
+      "generated": 300,
+      "transmissions": 312
+    },
+    "ST08": {
+      "generated": 300,
+      "transmissions": 303
+    },
+    "ST09": {
+      "generated": 300,
+      "transmissions": 307
+    },
+    "ST10": {
+      "generated": 300,
+      "transmissions": 307
+    },
+    "ST11": {
+      "generated": 300,
+      "transmissions": 305
+    },
+    "ST12": {
+      "generated": 300,
+      "transmissions": 302
+    },
+    "ST13": {
+      "generated": 300,
+      "transmissions": 307
+    },
+    "ST14": {
+      "generated": 300,
+      "transmissions": 313
+    },
+    "ST15": {
+      "generated": 300,
+      "transmissions": 308
+    },
+    "ST16": {
+      "generated": 300,
+      "transmissions": 306
+    },
+    "ST17": {
+      "generated": 300,
+      "transmissions": 304
+    },
+    "ST18": {
+      "generated": 300,
+      "transmissions": 306
+    },
+    "ST19": {
+      "generated": 300,
+      "transmissions": 303
+    },
+    "ST20": {
+      "generated": 300,
+      "transmissions": 307
+    }
+  },
+  "sent_log": "data/sent_log/sent_20261124T084048Z.jsonl"
+}

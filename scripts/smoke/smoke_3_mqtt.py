@@ -1,6 +1,6 @@
 """Kiểm tra 3: gửi và nhận một gói tin qua broker MQTT (Mosquitto) với QoS 1.
 
-Chạy:  docker compose exec spark python scripts/smoke_3_mqtt.py
+Chạy:  docker compose exec spark python scripts/smoke/smoke_3_mqtt.py
 Kết quả mong đợi: in ra gói tin nhận được trên topic aq/<quận>/<trạm>/telemetry.
 """
 import json

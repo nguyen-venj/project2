@@ -1,0 +1,63 @@
+# Session 01: MQTT Communication Design
+
+## 1. Session Information
+
+- **Date:** 2026-10-31
+- **AI Tool:** ChatGPT
+- **Phase:** System Design
+- **Topic:** MQTT Communication Protocol
+- **Objective:** Understand and design MQTT communication for the IoT system.
+
+## 2. Problem Description
+
+Describe the problem or task that required AI assistance.
+
+## 3. Prompt / User Input
+
+Record the important questions and instructions given to the AI.
+
+> How does MQTT work in an IoT system? Explain the communication process from sensor to MQTT broker and subscriber.
+
+## 4. AI Response Summary
+
+Summarize the key suggestions and explanations provided by the AI.
+
+- MQTT uses a publish/subscribe communication model.
+- The MQTT broker receives and distributes messages.
+- Topics are used to organize message streams.
+- QoS determines the message delivery guarantee.
+
+## 5. Implementation / Verification
+
+Describe how the AI suggestions were applied.
+
+- Implemented an MQTT publisher.
+- Configured an MQTT broker.
+- Tested message delivery using an MQTT subscriber.
+
+## 6. Results
+
+Describe the actual results obtained.
+
+- Successfully established MQTT communication.
+- Messages were received by the subscriber.
+- Identified and resolved connection issues (if any).
+
+## 7. Human Contribution and Evaluation
+
+Clearly state which decisions and tasks were performed by the project team.
+
+- Reviewed the AI-generated explanations.
+- Selected an appropriate MQTT architecture.
+- Modified and tested the implementation.
+- Evaluated whether the results met project requirements.
+
+## 8. References / Evidence
+
+- Conversation reference: [Link or conversation ID]
+- Related source code: `src/mqtt/`
+- Screenshots: `docs/ai-logs/assets/`
+
+## 9. Conclusion
+
+Summarize what was learned from this AI-assisted session and how it contributed to the project.

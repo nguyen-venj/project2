@@ -1,0 +1,1104 @@
+
+\providecommand{\vnaqi}{VN\_AQI}
+\providecommand{\pmhai}{PM\ensuremath{_{2.5}}}
+\providecommand{\pmmuoi}{PM\ensuremath{_{10}}}
+\providecommand{\noxd}{NO\ensuremath{_2}}
+\providecommand{\sox}{SO\ensuremath{_2}}
+\providecommand{\ozone}{O\ensuremath{_3}}
+\providecommand{\ugm}{\ensuremath{\mu}g/m\ensuremath{^3}}
+\providecommand{\col}[1]{\texttt{\detokenize{#1}}}
+
+\usetikzlibrary{arrows.meta, positioning, fit, calc}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+Chương này phát biểu bài toán, phân tích yêu cầu và áp dụng phương pháp thiết kế đã chọn để thiết kế hệ thống lakehouse và đường ống dữ liệu theo dõi chất lượng không khí và thời tiết ở mức logic. Phương pháp thiết kế gồm kiến trúc Medallion để tổ chức dữ liệu theo lớp và mô hình chiều của Kimball để thiết kế tầng phân tích, cùng các nguyên lý về pipeline đã trình bày ở Chương~\ref{chapter:co_so_ly_thuyet}. Việc lựa chọn giải pháp kỹ thuật cụ thể, triển khai, thử nghiệm và đánh giá được trình bày ở Chương~3.
+
+Mục~\ref{sec:bai-toan} phát biểu bài toán, mục~\ref{sec:yeu-cau} phân tích yêu cầu, mục~\ref{sec:phuong-phap} trình bày cách áp dụng phương pháp thiết kế và mục~\ref{sec:thanh-phan} xác định các thành phần logic cùng yêu cầu đối với giải pháp kỹ thuật. Mục~\ref{sec:kien-truc} thiết kế kiến trúc tổng thể, mục~\ref{sec:pipeline-ch3} phân tích và thiết kế data pipeline, và các mục~\ref{sec:gia-lap} đến~\ref{sec:dieu-phoi} thiết kế từng thành phần của hệ thống.
+
+%% ------------------------------------------------------------
+\section{Phát biểu bài toán}
+\label{sec:bai-toan}
+
+\subsection{Bối cảnh và mục tiêu}
+
+Việc theo dõi chất lượng không khí theo khu vực và gần thời gian thực đòi hỏi thu thập dữ liệu liên tục từ nhiều trạm cảm biến, làm sạch, quy đổi sang chỉ số chất lượng không khí và cung cấp cho người dùng dưới dạng truy vấn, bản đồ và cảnh báo. Dữ liệu từ thiết bị IoT thường có lỗi (thiếu, nhiễu, trùng, đến trễ) và nhu cầu mở rộng (thêm trạm, tăng tần suất, thêm loại cảm biến) nên cần một nền tảng lưu trữ và một đường ống xử lý được thiết kế có hệ thống.
+
+Mục tiêu của đề tài là xây dựng một hệ thống lakehouse và data pipeline với các khả năng sau:
+\begin{itemize}
+  \item Thu nhận dữ liệu liên tục từ các trạm quan trắc IoT (giả lập) và lưu giữ nguyên bản dữ liệu thô;
+  \item Làm sạch dữ liệu, xử lý gói trùng, gói đến trễ, giá trị thiếu và ngoại lệ, đồng thời ghi nhận bản ghi lỗi để truy vết;
+  \item Tính chỉ số \vnaqi{} theo giờ và theo ngày từ dữ liệu đã qua kiểm soát chất lượng, tổng hợp theo trạm và quận;
+  \item Cho phép truy vấn SQL, trực quan hóa trên dashboard và cảnh báo khi chỉ số vượt ngưỡng;
+  \item Chứng minh bằng thực nghiệm khả năng mở rộng khi tăng tần suất gửi gói, số trạm và khi thay đổi schema.
+\end{itemize}
+
+\subsection{Phạm vi}
+
+Hệ thống giả lập 5 trạm quan trắc IoT đặt tại 5 quận ở Hà Nội; mỗi trạm tự động gửi một gói tin theo chu kỳ, mặc định 5 giây một gói, và tần suất có thể thay đổi để phục vụ thực nghiệm. Dữ liệu là dữ liệu giả lập có quy luật theo giờ, theo mùa và có nhiễu, kèm các lỗi được chèn có chủ đích. Thiết bị thật, hiệu chuẩn cảm biến và dữ liệu dự báo thời tiết nằm ngoài phạm vi. Chỉ số chất lượng không khí được tính theo \vnaqi{} (Quyết định 1459/QĐ-TCMT~\cite{tcmt1459}).
+
+\begin{table}[H] \centering \caption{Danh sách trạm giả lập} \label{tab:tram} 
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{3.1cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Mã trạm} & \textbf{Quận} & \textbf{Vĩ độ} & \textbf{Kinh độ} \\
+ \hline
+ ST01 & Cầu Giấy & 21.0362 & 105.7906 \\
+ \hline
+ ST02 & Hai Bà Trưng & 21.0041 & 105.8438 \\ 
+ \hline
+ ST03 & Hoàn Kiếm & 21.0285 & 105.8542 \\ 
+ \hline
+ ST04 & Đống Đa & 21.0180 & 105.8290 \\ 
+ \hline
+ ST05 & Tây Hồ & 21.0680 & 105.8200\\
+\hline
+\end{tabularx} 
+\end{table}
+
+\subsection{Người dùng và câu hỏi phân tích}
+
+Hệ thống phục vụ ba nhóm người dùng: người quản lý môi trường cần giám sát và cảnh báo, nhà phân tích cần truy vấn dữ liệu lịch sử, và người dân cần xem chất lượng không khí theo khu vực. Các câu hỏi phân tích hệ thống phải trả lời được:
+\begin{enumerate}
+  \item Chỉ số \vnaqi{} hiện tại của từng quận là bao nhiêu và thuộc mức nào?
+  \item Chỉ số diễn biến thế nào theo giờ, theo ngày và theo mùa?
+  \item Trạm nào đang cao nhất, và thông số nào là chất ô nhiễm chính?
+  \item Chất lượng không khí liên hệ thế nào với các yếu tố thời tiết (nhiệt độ, độ ẩm, gió, mưa)?
+  \item Dữ liệu của trạm nào đang thiếu hoặc đáng ngờ, và độ tin cậy của kết quả ra sao?
+\end{enumerate}
+
+\subsection{Các thách thức chính}
+
+Bài toán có năm thách thức chính cần giải quyết:
+\begin{enumerate}
+ \item Dữ liệu đến liên tục với tính chất của luồng không có điểm kết thúc
+ \item Lỗi đặc trưng của dữ liệu cảm biến
+ \item Yêu cầu tính chỉ số theo quy tắc riêng của \vnaqi{} (Nowcast, trung bình giờ, 8 giờ, 24 giờ)
+ \item Yêu cầu kết quả đúng ngay cả khi một số bản ghi bị giao nhiều lần
+ \item Yêu cầu mở rộng mà không phải thiết kế lại
+\end{enumerate}
+%% ------------------------------------------------------------
+\section{Phân tích yêu cầu}
+\label{sec:yeu-cau}
+
+\subsection{Yêu cầu chức năng}
+
+\begin{table}[H]
+\centering
+\caption{Yêu cầu chức năng}
+\label{tab:fr}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{1.2cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+FR1 & Giả lập dữ liệu của các trạm, cấu hình được số trạm, tần suất, tỉ lệ lỗi chèn và hạt giống ngẫu nhiên. \\
+\hline
+FR2 & Nhận dữ liệu từ các trạm qua kênh nhắn tin nhẹ và chuyển vào lớp đệm luồng có thể phát lại, bảo toàn khóa trạm và thứ tự trong từng trạm. \\
+\hline
+FR3 & Lưu nguyên bản dữ liệu thô vào lớp Bronze kèm metadata nhận (thời điểm nhận, vị trí trong lớp đệm luồng). \\
+\hline
+FR4 & Làm sạch, chuẩn hóa kiểu dữ liệu và múi giờ, khử trùng lặp, xử lý dữ liệu đến trễ, ghi bản ghi lỗi vào bảng riêng (lớp Silver). \\
+\hline
+FR5 & Tính trung bình theo giờ và theo ngày, AQI giờ và AQI ngày theo \vnaqi{}, tổng hợp theo trạm và quận (lớp Gold). \\
+\hline
+FR6 & Cho phép truy vấn SQL trên các bảng Gold và Silver. \\
+\hline
+FR7 & Hiển thị dashboard gồm bản đồ 5 quận, diễn biến AQI theo thời gian và so sánh giữa các trạm. \\
+\hline
+FR8 & Cảnh báo khi AQI vượt ngưỡng, khi trạm mất kết nối và khi pipeline chậm. \\
+\hline
+FR9 & Kiểm tra chất lượng dữ liệu ở từng lớp và giám sát pipeline. \\
+\hline
+FR10 & Cho phép chạy lại và tái xử lý một khoảng thời gian mà không sinh bản ghi trùng. \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsection{Yêu cầu phi chức năng}
+
+\begin{table}[H]
+\centering
+\caption{Yêu cầu phi chức năng}
+\label{tab:nfr}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{1.4cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Mã} & \textbf{Thuộc tính} & \textbf{Yêu cầu} \\
+\hline
+NFR1 & Khả năng mở rộng & Tăng tần suất và số trạm theo các kịch bản ở mục~\ref{sec:khoi-luong} mà không phải đổi kiến trúc; chỉ đổi tham số và tài nguyên. \\
+\hline
+NFR2 & Độ trễ & Mục tiêu đề xuất: dữ liệu thô khả dụng ở Bronze trong vòng 1 phút sau khi nhận; AQI giờ khả dụng ở Gold trong vòng 20 phút sau khi kết thúc giờ (gồm thời gian chờ dữ liệu trễ).\\
+\hline
+NFR3 & Độ tin cậy và tính đúng & Không mất bản ghi đã nhận; kết quả đúng khi có gói trùng; chạy lại một tác vụ cho cùng kết quả (idempotent). \\
+\hline
+NFR4 & Truy vết & Mỗi bản ghi Silver truy ngược được về vị trí trong lớp đệm luồng và bản ghi Bronze; mỗi kết quả Gold truy ngược được về khoảng dữ liệu Silver. \\
+\hline
+NFR5 & Chất lượng dữ liệu & Kết quả AQI chỉ tính từ dữ liệu đã qua kiểm soát chất lượng, kèm cờ về mức đầy đủ của dữ liệu. \\
+\hline
+NFR6 & Tuân thủ chuẩn & Tính AQI đúng theo \vnaqi{} (Quyết định 1459/QĐ-TCMT). \\
+\hline
+NFR7 & Triển khai & Toàn bộ hệ thống chạy được trên một máy cá nhân và tái lập được từ mã nguồn. \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsection{Ràng buộc}
+
+Hệ thống phải chạy trên tài nguyên của một máy cá nhân, dùng giải pháp mã nguồn mở, và dữ liệu là dữ liệu giả lập. Về kiến trúc, hệ thống theo mô hình lakehouse với các lớp Medallion trên bảng có giao dịch, thu nhận qua một kênh nhắn tin nhẹ phía thiết bị và một lớp đệm luồng có thể phát lại phía hệ thống; giải pháp kỹ thuật cụ thể cho từng thành phần được chọn ở Chương~3.
+
+\subsection{Ước lượng khối lượng dữ liệu}
+\label{sec:khoi-luong}
+
+Gọi $N$ là số trạm và $\Delta t$ là chu kỳ gửi gói (giây) thì tốc độ dữ liệu là $N/\Delta t$ bản ghi mỗi giây. Bảng~\ref{tab:kich-ban} tính cho ba kịch bản; dung lượng thô giả định mỗi gói JSON khoảng 300 byte, là giả định cần được đo lại khi có bộ giả lập hoàn chỉnh.
+
+\begin{table}[H]
+\centering
+\caption{Ba kịch bản khối lượng dữ liệu}
+\label{tab:kich-ban}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{1.2cm}
+    |Y
+    |Y
+    |Y|Y|Y|
+}
+\hline
+\textbf{Mã} & \textbf{Số trạm} & \textbf{Chu kỳ} & \textbf{Bản ghi/giây} & \textbf{Bản ghi/ngày} & \textbf{Dung lượng thô/ngày} \\
+\hline
+S0 & 5 & 5 s & 1 & 86.400 & khoảng 26 MB \\
+\hline
+S1 & 20 & 1 s & 20 & 1.728.000 & khoảng 518 MB \\
+\hline
+S2 & 50 & 0,5 s & 100 & 8.640.000 & khoảng 2,6 GB \\
+\hline
+\end{tabularx}
+\\[2pt]
+{\footnotesize Dung lượng tính với giả định 300 byte mỗi gói, trước khi nén bằng Parquet.}
+\end{table}
+
+Ở kịch bản S0 dữ liệu rất nhỏ so với khả năng của các hệ quản trị thông thường; lý do chọn lakehouse không phải khối lượng hiện tại mà là khả năng giữ dữ liệu thô, schema linh hoạt và mở rộng đến các kịch bản S1, S2.
+
+%% ------------------------------------------------------------
+\section{Phương pháp thiết kế áp dụng}
+\label{sec:phuong-phap}
+
+Thiết kế được thực hiện theo quy trình gồm bảy bước, trong đó áp dụng 2 phương pháp chính đó là kiến trúc Medallion (tổ chức dữ liệu theo lớp, mục~\ref{sec:medallion} của Chương~\ref{chapter:co_so_ly_thuyet}) và mô hình chiều của Kimball (thiết kế tầng phân tích, mục~\ref{sec:mo-hinh-du-lieu}).
+
+\begin{table}[H]
+\centering
+\caption{Quy trình thiết kế và nơi áp dụng}
+\label{tab:quy-trinh}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{2.2cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Bước} & \textbf{Nội dung} & \textbf{Cách thực hiện} & \textbf{Mục áp dụng} \\
+\hline
+1 & Xác định yêu cầu và câu hỏi phân tích & Phân tích bài toán, liệt kê yêu cầu chức năng, phi chức năng, kịch bản khối lượng & \ref{sec:bai-toan}, \ref{sec:yeu-cau} \\
+\hline
+2 & Chọn kiến trúc lớp & Medallion: Bronze giữ dữ liệu thô, Silver làm sạch, Gold phục vụ phân tích; gán yêu cầu cho từng lớp & \ref{sec:kien-truc} \\
+\hline
+3 & Thiết kế nguồn và thu nhận & Mô hình hóa nguồn dữ liệu và lỗi cần chịu được; thiết kế luồng thu nhận từ thiết bị đến lớp đệm & \ref{sec:gia-lap}, \ref{sec:bronze} \\
+\hline
+4 & Thiết kế xử lý theo nguyên tắc pipeline tin cậy & Khóa duy nhất, khử trùng lặp, idempotent, phát lại, ngữ nghĩa giao nhận theo từng chặng & \ref{sec:pipeline-ch3}, \ref{sec:bronze}, \ref{sec:silver} \\
+\hline
+5 & Thiết kế mô hình chiều (Kimball) & Bốn bước: chọn quy trình nghiệp vụ, khai báo grain, xác định dimension, xác định fact & \ref{sec:gold} \\
+\hline
+6 & Xác định thành phần logic và yêu cầu đối với giải pháp kỹ thuật & Mô tả vai trò từng thành phần và các yêu cầu làm tiêu chí chọn giải pháp ở Chương~3 & \ref{sec:thanh-phan} \\
+\hline
+7 & Thiết kế chất lượng và giám sát & Quy tắc kiểm tra theo lớp, chỉ số giám sát & \ref{sec:dieu-phoi} \\
+\hline
+\end{tabularx}
+\end{table}
+
+Mô hình chiều theo Kimball~\cite{kimball2013} được áp dụng qua bốn quyết định theo thứ tự: chọn quy trình nghiệp vụ, khai báo grain, xác định các dimension, và xác định các fact (measure). Thứ tự này bảo đảm grain được chốt trước khi chọn dimension và measure, và là cơ sở để thiết kế tầng Gold ở mục~\ref{sec:gold}.
+
+%% ------------------------------------------------------------
+\section{Thành phần logic và yêu cầu đối với giải pháp kỹ thuật}
+\label{sec:thanh-phan}
+
+Hệ thống được phân rã thành các thành phần logic; mỗi thành phần có một vai trò và các yêu cầu mà giải pháp kỹ thuật phải đáp ứng. Các yêu cầu này lấy từ phân tích ở mục~\ref{sec:yeu-cau} và các nguyên lý ở Chương~\ref{chapter:co_so_ly_thuyet}, và là tiêu chí để lựa chọn giải pháp cụ thể ở Chương~3.
+
+\begin{table}[H]
+\centering
+\caption{Thành phần logic và yêu cầu đối với giải pháp kỹ thuật}
+\label{tab:thanh-phan}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{3.2cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Thành phần} & \textbf{Vai trò} & \textbf{Yêu cầu đối với giải pháp} \\
+\hline
+Bộ giả lập IoT & Sinh gói tin của các trạm theo mô hình và chèn lỗi & Cấu hình được số trạm, chu kỳ gửi và tỉ lệ lỗi; tái lập được bằng hạt giống ngẫu nhiên \\
+\hline
+Kênh nhắn tin phía thiết bị & Nhận gói tin từ các trạm & Giao thức nhẹ theo mô hình publish/subscribe, phù hợp thiết bị IoT; hỗ trợ mức giao ít nhất một lần \\
+\hline
+Bộ chuyển tiếp & Chuyển gói tin từ kênh thiết bị vào lớp đệm & Bảo toàn khóa trạm; chỉ xác nhận sau khi lớp đệm đã ghi nhận (at-least-once) \\
+\hline
+Lớp đệm luồng & Tách nguồn khỏi xử lý, lưu giữ dữ liệu và cho phép phát lại & Lưu giữ theo thời gian cấu hình; đọc lại từ một vị trí bất kỳ; chia phân đoạn theo khóa; chịu được tải của kịch bản S2 \\
+\hline
+Lưu trữ đối tượng & Chứa dữ liệu của các lớp & Định dạng mở, chi phí thấp, chạy được trên một máy \\
+\hline
+Lớp bảng lakehouse & Bảng cho các lớp Bronze, Silver, Gold & Giao dịch ACID, ghi streaming, compaction, schema evolution, ghi idempotent (mục~\ref{sec:luu-tru-acid} của Chương~\ref{chapter:co_so_ly_thuyet}) \\
+\hline
+Engine xử lý & Xử lý luồng và batch & Một engine cho cả hai chế độ; hỗ trợ watermark, điểm kiểm và ghi vào bảng lakehouse \\
+\hline
+Bộ điều phối & Lập lịch các tác vụ batch & Lập lịch theo thời gian, quản lý phụ thuộc, thử lại, chạy bù \\
+\hline
+Engine truy vấn & Truy vấn SQL trên Gold và Silver & Đọc trực tiếp bảng lakehouse; kết nối được với công cụ dashboard \\
+\hline
+Dashboard và cảnh báo & Trực quan hóa và cảnh báo & Bản đồ, biểu đồ chuỗi thời gian, cảnh báo theo ngưỡng \\
+\hline
+Kiểm tra chất lượng và giám sát & Khai báo quy tắc và theo dõi pipeline & Quy tắc theo từng lớp; chỉ số độ trễ và lỗi; cảnh báo \\
+\hline
+Môi trường triển khai & Chạy toàn bộ hệ thống & Một máy cá nhân; tái lập được từ mã nguồn \\
+\hline
+\end{tabularx}
+\end{table}
+
+%% ------------------------------------------------------------
+\section{Kiến trúc tổng thể}
+\label{sec:kien-truc}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={rectangle, draw, rounded corners=3pt, minimum width=2.6cm, minimum height=1.1cm, align=center, font=\footnotesize},
+  bar/.style={rectangle, draw, rounded corners=3pt, minimum height=0.65cm, minimum width=12.2cm, align=center, font=\footnotesize, fill=gray!15},
+  arr/.style={-{Stealth[length=2.2mm]}, thick}
+]
+\node[box] (sim) {Bộ giả lập\\5 trạm IoT};
+\node[box, right=0.6cm of sim] (mqtt) {Kênh nhắn tin\\phía thiết bị};
+\node[box, right=0.6cm of mqtt] (bridge) {Bộ chuyển\\tiếp};
+\node[box, right=0.6cm of bridge] (kafka) {Lớp đệm\\luồng};
+\node[box, fill=orange!20, below=1.5cm of kafka] (br) {Bronze\\dữ liệu thô};
+\node[box, fill=gray!25, left=0.6cm of br] (si) {Silver\\dữ liệu sạch};
+\node[box, fill=yellow!30, left=0.6cm of si] (go) {Gold\\dữ liệu tổng hợp};
+\node[box, left=0.6cm of go] (sv) {Phục vụ\\và dashboard};
+\draw[arr] (sim) -- (mqtt);
+\draw[arr] (mqtt) -- (bridge);
+\draw[arr] (bridge) -- (kafka);
+\draw[arr] (kafka) -- node[right, font=\scriptsize, align=left] {Xử lý\\luồng} (br);
+\draw[arr] (br) -- (si);
+\draw[arr] (si) -- (go);
+\draw[arr] (go) -- (sv);
+\node[bar, anchor=north east] (orch) at ($(br.south east)+(0,-0.5cm)$) {Điều phối: lập lịch, chạy bù, tái xử lý};
+\node[bar, anchor=north east] (mon) at ($(orch.south east)+(0,-0.15cm)$) {Kiểm tra chất lượng và giám sát pipeline};
+\end{tikzpicture}
+\caption{Kiến trúc logic tổng thể: nguồn, thu nhận, ba lớp Medallion và phục vụ}
+\label{fig:kien-truc}
+\end{figure}
+
+Luồng dữ liệu đi qua sáu giai đoạn:
+\begin{enumerate}
+  \item Bộ giả lập sinh gói tin của từng trạm và gửi tới kênh nhắn tin phía thiết bị với mức giao ít nhất một lần.
+  \item Bộ chuyển tiếp nhận gói tin, ghi vào lớp đệm luồng với khóa là mã trạm, và chỉ xác nhận đã xử lý sau khi lớp đệm đã ghi nhận.
+  \item Tác vụ xử lý luồng đọc lớp đệm và ghi nguyên văn vào bảng Bronze.
+  \item Một tác vụ xử lý luồng khác đọc Bronze, làm sạch và ghi vào Silver.
+  \item Tác vụ batch do bộ điều phối lập lịch tổng hợp Silver thành các bảng Gold (fact và dimension).
+  \item Lớp phục vụ truy vấn bảng Gold và Silver cho dashboard và cho người dùng.
+\end{enumerate}
+
+Các quyết định kiến trúc quan trọng, mỗi quyết định gắn với nguyên lý ở Chương~\ref{chapter:co_so_ly_thuyet}, gồm:
+\begin{itemize}
+  \item \textbf{Chấp nhận at-least-once ở chặng thiết bị và chặng chuyển tiếp.} Mức đảm bảo exactly-once chỉ có hiệu lực trong phạm vi một chặng và không loại bỏ được trùng lặp ở các chặng khác (mục~\ref{sec:mqtt-kafka-spark} của Chương~\ref{chapter:co_so_ly_thuyet}); do đó thiết kế chấp nhận at-least-once ở các chặng này và khử trùng lặp bằng khóa nghiệp vụ ở Silver.
+  \item \textbf{Lớp đệm luồng có thể phát lại.} Khi cần xử lý lại, Bronze hoặc Silver có thể được dựng lại từ lớp đệm trong thời hạn lưu giữ, hoặc từ Bronze khi vượt thời hạn đó.
+  \item \textbf{Giữ dữ liệu thô ở Bronze.} Phù hợp khuyến nghị của kiến trúc Medallion~\cite{databricks-medallion} và là điều kiện để chạy lại các bước phía sau.
+  \item \textbf{Ghi idempotent.} Mọi bước ghi vào bảng đều được thiết kế để chạy lại không sinh trùng (mục~\ref{sec:bronze} đến~\ref{sec:gold}).
+\end{itemize}
+
+%% ------------------------------------------------------------
+\section{Phân tích và thiết kế data pipeline}
+\label{sec:pipeline-ch3}
+
+Mục này áp dụng các nguyên lý về data pipeline ở mục~\ref{sec:pipeline} và mục~\ref{sec:mqtt-kafka-spark} của Chương~\ref{chapter:co_so_ly_thuyet} vào hệ thống: phân tích luồng dữ liệu, tách thành các pipeline con, thiết kế ngữ nghĩa giao nhận theo từng chặng, tính idempotent, hợp đồng dữ liệu, xử lý sự cố và chạy bù, điều kiện kích hoạt, ngân sách độ trễ và truy vết. Thiết kế ở đây vẫn chỉ dừng ở mức logic.
+
+\subsection{Phân tích luồng dữ liệu}
+
+Dữ liệu đi vào hệ thống là một luồng không có điểm kết thúc với các đặc trưng sau, và mỗi đặc trưng quyết định một thiết kế của pipeline:
+\begin{itemize}
+  \item \textbf{Tốc độ:} từ khoảng 1 đến 100 bản ghi mỗi giây tùy kịch bản (Bảng~\ref{tab:kich-ban}), nên mỗi lô xử lý nhỏ và pipeline phải thích ứng với quy mô bằng tham số, không đổi cấu trúc.
+  \item \textbf{Thứ tự:} các gói của cùng một trạm có số thứ tự tăng dần (\col{seq_no}) nhưng có thể đến sai thứ tự do gói đến trễ; do đó mọi phép tổng hợp phải dựa trên thời điểm đo (event time) chứ không phải thời điểm nhận.
+  \item \textbf{Trùng lặp:} mỗi chặng truyền theo nguyên tắc at-least-once nên cùng một phép đo có thể xuất hiện nhiều lần; cần khóa nghiệp vụ để khử trùng lặp.
+  \item \textbf{Đến trễ và thiếu:} một số gói đến muộn hoặc không đến; kết quả tổng hợp phải ghi nhận mức đầy đủ của dữ liệu.
+  \item \textbf{Phụ thuộc theo thời gian:} Nowcast của một giờ phụ thuộc 12 giờ trước đó, AQI ngày phụ thuộc 24 giờ, nên các cửa sổ phải được xử lý theo thứ tự thời gian và việc tính lại một giờ kéo theo tính lại các kết quả phụ thuộc.
+\end{itemize}
+
+Từ các đặc trưng này, hệ thống được tách thành sáu pipeline con, trong đó P1 và P2 chạy liên tục (streaming) còn các pipeline còn lại chạy theo lịch hoặc theo yêu cầu (batch).
+
+\begin{table}[H]
+\centering
+\caption{Các pipeline con của hệ thống}
+\label{tab:pipeline-con}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{1.2cm}
+    |Y
+    |Y
+    |Y|Y|
+}
+\hline
+\textbf{Mã} & \textbf{Pipeline} & \textbf{Đầu vào $\to$ đầu ra} & \textbf{Chế độ, tần suất} & \textbf{Đảm bảo thiết kế} \\
+\hline
+P1 & Thu nhận & Lớp đệm luồng $\to$ Bronze & Streaming, kích hoạt mỗi 10 s & Ghi theo giao dịch có điểm kiểm; chạy lại một lô không sinh bản ghi trùng \\
+\hline
+P2 & Làm sạch & Bronze $\to$ Silver, bảng lỗi, bảng trễ & Streaming & Khử trùng theo khóa trong khoảng watermark \\
+\hline
+P3 & Tổng hợp giờ & Silver $\to$ \col{fact_aq_hourly} & Batch mỗi giờ, trễ 15 phút & Idempotent theo (\col{hour_key}, \col{station_key}) \\
+\hline
+P4 & Tổng hợp ngày & \col{fact_aq_hourly} $\to$ \col{fact_aq_daily} & Batch mỗi ngày & Idempotent theo (\col{date_key}, \col{station_key}) \\
+\hline
+P5 & Bù và tái xử lý & Bảng trễ, Bronze hoặc lớp đệm $\to$ Silver, Gold & Batch mỗi ngày hoặc theo yêu cầu & Tính lại theo khoảng thời gian, ghi đè theo khóa \\
+\hline
+P6 & Bảo trì và kiểm tra & Mọi bảng $\to$ compaction, đối soát, chỉ số & Batch mỗi giờ hoặc mỗi ngày & Không làm thay đổi ý nghĩa dữ liệu \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsection{Sơ đồ luồng dữ liệu}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  proc/.style={rectangle, draw, rounded corners=6pt, fill=blue!8, minimum width=2.3cm, minimum height=1.3cm, align=center, font=\scriptsize},
+  store/.style={rectangle, draw, fill=gray!15, minimum width=2.3cm, minimum height=1.0cm, align=center, font=\scriptsize},
+  arr/.style={-{Stealth[length=2mm]}, thick},
+  darr/.style={-{Stealth[length=2mm]}, thick, dashed}
+]
+\node[store] (buf) {Lớp đệm\\luồng};
+\node[proc, right=0.45cm of buf] (p1) {P1\\Thu nhận};
+\node[store, right=0.45cm of p1] (bz) {Bronze};
+\node[proc, right=0.45cm of bz] (p2) {P2\\Làm sạch};
+\node[store, right=0.45cm of p2] (sv) {Silver};
+\node[proc, below=1.1cm of sv] (p3) {P3\\Tổng hợp giờ\\và AQI giờ};
+\node[store, left=0.45cm of p3] (gh) {Gold giờ};
+\node[proc, left=0.45cm of gh] (p4) {P4\\Tổng hợp ngày\\và AQI ngày};
+\node[store, left=0.45cm of p4] (gd) {Gold ngày};
+\node[proc, below=1.1cm of gh] (p5) {P5\\Bù và\\tái xử lý};
+\draw[arr] (buf) -- (p1);
+\draw[arr] (p1) -- (bz);
+\draw[arr] (bz) -- (p2);
+\draw[arr] (p2) -- (sv);
+\draw[arr] (sv) -- (p3);
+\draw[arr] (p3) -- (gh);
+\draw[arr] (gh) -- (p4);
+\draw[arr] (p4) -- (gd);
+\draw[darr] (sv.east) -- ++(0.55,0) |- (p5.east);
+\draw[darr] (p5.north) -- (gh.south);
+\end{tikzpicture}
+\caption{Luồng dữ liệu giữa các pipeline con (nét đứt: luồng bù và tái xử lý)}
+\label{fig:luong-du-lieu}
+\end{figure}
+
+\subsection{Ngữ nghĩa giao nhận theo từng chặng}
+
+Theo nguyên lý ở Chương~\ref{chapter:co_so_ly_thuyet}, không có bảo đảm exactly-once cho toàn chuỗi từ một cơ chế duy nhất; thiết kế phân tích từng chặng, chấp nhận at-least-once ở các chặng đầu và đạt kết quả đúng bằng khử trùng lặp và ghi idempotent.
+
+\begin{table}[H]
+\centering
+\caption{Thiết kế ngữ nghĩa giao nhận theo từng chặng}
+\label{tab:chang-ch3}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{2.7cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Chặng} & \textbf{Cơ chế bảo đảm} & \textbf{Nguy cơ} & \textbf{Cách xử lý} \\
+\hline
+Trạm $\to$ kênh thiết bị & Giao ít nhất một lần & Gói trùng khi gửi lại; mất gói khi trạm mất kết nối & \col{packet_id}, \col{seq_no}; khử trùng ở Silver; phát hiện mất gói qua \col{seq_no} \\
+\hline
+Kênh thiết bị $\to$ lớp đệm & At-least-once; chỉ xác nhận sau khi lớp đệm ghi nhận & Trùng khi bộ chuyển tiếp chạy lại & Khóa trạm giữ thứ tự; khử trùng ở Silver \\
+\hline
+Lớp đệm $\to$ Bronze & Điểm kiểm và ghi theo giao dịch & Chạy lại một lô; mất điểm kiểm & Khóa tự nhiên (luồng, phân đoạn, vị trí); đối soát gói gửi và nhận; phát lại từ lớp đệm \\
+\hline
+Bronze $\to$ Silver & Điểm kiểm; khử trùng theo khóa trong watermark & Gói trùng hoặc đến trễ vượt watermark & Bảng trễ và pipeline P5 \\
+\hline
+Silver $\to$ Gold & Tính lại theo khóa, ghi đè hoặc gộp & Tính trên dữ liệu chưa đủ; thiếu giờ trước cho Nowcast & Điều kiện sẵn sàng (mục~\ref{sec:san-sang}); cờ đầy đủ; tính lại khi có dữ liệu trễ \\
+\hline
+Gold $\to$ phục vụ & Mỗi lần ghi là một giao dịch & Đọc dở dang giữa lúc ghi & Người đọc luôn thấy một phiên bản nhất quán của bảng \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsection{Khóa và tính idempotent}
+
+Mỗi bước ghi dữ liệu có một khóa xác định kết quả, nhờ đó chạy lại cùng một bước với cùng đầu vào cho cùng kết quả mà không sinh bản ghi trùng.
+
+\begin{table}[H]
+\centering
+\caption{Khóa và cách ghi lại an toàn của từng pipeline}
+\label{tab:idempotent}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{1.2cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Mã} & \textbf{Khóa} & \textbf{Cơ chế ghi lại an toàn} & \textbf{Kiểm tra} \\
+\hline
+P1 & (\col{source_stream}, \col{source_partition}, \col{source_offset}) & Điểm kiểm và giao dịch theo lô & Số bản ghi Bronze khớp số bản ghi đã đọc \\
+\hline
+P2 & (\col{station_id}, \col{event_time}) & Khử trùng theo khóa trong khoảng watermark & Không có hai dòng cùng khóa ở Silver \\
+\hline
+P3 & (\col{hour_key}, \col{station_key}) & Ghi đè hoặc gộp theo khóa & Mỗi khóa đúng một dòng \\
+\hline
+P4 & (\col{date_key}, \col{station_key}) & Ghi đè hoặc gộp theo khóa & Mỗi khóa đúng một dòng \\
+\hline
+P5 & Các cửa sổ bị ảnh hưởng & Tính lại từ đầu vào hiện hành rồi ghi đè & Kết quả bằng kết quả tính từ đầu trên cùng dữ liệu \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsection{Hợp đồng dữ liệu giữa các lớp}
+
+Hợp đồng dữ liệu (data contract) quy định schema, ý nghĩa, đơn vị và tính bắt buộc của từng trường tại ranh giới giữa các lớp, để thay đổi ở phía nguồn không âm thầm làm hỏng phía sau.
+\begin{itemize}
+  \item \textbf{Nguồn $\to$ Bronze:} chấp nhận nội dung chưa ép kiểu; chỉ yêu cầu gói có thể nhận. Nội dung thô được giữ nguyên nên thay đổi schema nguồn không làm mất dữ liệu.
+  \item \textbf{Bronze $\to$ Silver:} schema khai báo tường minh gồm tên, kiểu, đơn vị và khả năng rỗng của từng trường; gói mang trường phiên bản schema (\col{schema_ver}).
+  \item \textbf{Silver $\to$ Gold:} schema của các bảng fact và dimension ổn định; thay đổi ý nghĩa hoặc đơn vị của một cột phải đi kèm tăng phiên bản.
+\end{itemize}
+
+Quy tắc tiến hóa schema: thêm một thông số mới (ví dụ một loại khí) là thay đổi tương thích, được xử lý bằng cách thêm cột có thể rỗng ở Silver và bổ sung vào Gold sau, các bản ghi cũ có giá trị rỗng ở cột mới (mục~\ref{sec:luu-tru-acid}); trường lạ chưa có trong schema Silver được giữ ở Bronze và bỏ qua ở Silver cho đến khi schema được cập nhật, kèm cảnh báo; đổi tên, đổi đơn vị hoặc xóa trường là thay đổi không tương thích và phải tăng phiên bản schema.
+
+\subsection{Sự cố, phục hồi và chạy bù}
+
+\begin{table}[H]
+\centering
+\caption{Các sự cố chính và cách phục hồi}
+\label{tab:su-co}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{3.2cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Sự cố} & \textbf{Phát hiện} & \textbf{Tác động} & \textbf{Phục hồi} \\
+\hline
+Bộ chuyển tiếp dừng hoặc chạy lại & Độ trễ tiêu thụ tăng; đối soát gửi và nhận & Chậm hoặc trùng gói & Chạy lại; khử trùng ở Silver \\
+\hline
+Tác vụ streaming dừng giữa chừng & Giám sát tiến độ; độ trễ đầu cuối tăng & Dữ liệu chậm xuất hiện & Khởi động lại từ điểm kiểm, không mất và không trùng \\
+\hline
+Lớp đệm đầy hoặc chậm & Độ trễ tiêu thụ; dung lượng lưu trữ & Nguy cơ mất dữ liệu quá thời hạn lưu giữ & Tăng tài nguyên hoặc thời hạn lưu giữ; xử lý bù từ Bronze \\
+\hline
+Gói đến muộn quá watermark & Bản ghi vào bảng trễ & Cửa sổ giờ đã tính thiếu & P5 nạp bản ghi trễ và tính lại cửa sổ, Nowcast, AQI ngày liên quan \\
+\hline
+Sai công thức hoặc ngưỡng AQI & Kiểm thử, so sánh với ví dụ chuẩn & Kết quả Gold sai & Sửa mã, ghi phiên bản mới, P5 tính lại từ Silver \\
+\hline
+Schema nguồn thay đổi & Trường lạ hoặc lỗi phân tích & Bản ghi bị loại hoặc bỏ trường & Cập nhật schema theo quy tắc tiến hóa; tái xử lý từ Bronze \\
+\hline
+Trạm mất kết nối & Không có gói mới quá ngưỡng & Giờ thiếu dữ liệu & Cờ đầy đủ; xử lý bù nếu trạm gửi lại \\
+\hline
+Tác vụ batch lỗi giữa chừng & Trạng thái tác vụ & Gold thiếu giờ hoặc ngày & Chạy lại theo khoảng thời gian; kết quả không trùng nhờ ghi theo khóa \\
+\hline
+\end{tabularx}
+\end{table}
+
+Chiến lược chạy bù có ba mức. Mức một là phát lại từ lớp đệm, dùng khi lỗi xảy ra trong thời hạn lưu giữ. Mức hai là xử lý lại từ Bronze, dùng khi vượt thời hạn lưu giữ hoặc khi đổi logic làm sạch. Mức ba là tính lại Gold từ Silver, dùng khi đổi công thức hoặc bảng ngưỡng AQI. Khi chạy bù một khoảng thời gian, các cửa sổ giờ được xử lý theo thứ tự tăng dần để Nowcast dùng đúng dữ liệu của các giờ trước, sau đó mới tính AQI ngày.
+
+\subsection{Điều kiện kích hoạt và phụ thuộc}
+\label{sec:san-sang}
+
+Các pipeline batch không chỉ chạy theo đồng hồ mà còn kiểm tra điều kiện sẵn sàng của dữ liệu đầu vào:
+\begin{itemize}
+  \item P3 tính giờ $t$ chỉ khi mốc watermark của luồng Silver đã vượt quá cuối giờ $t$, nghĩa là dữ liệu của giờ đó đã qua khoảng chờ dữ liệu trễ; nếu chưa, tác vụ chờ và thử lại. Lịch mỗi giờ trễ 15 phút chỉ là thời điểm bắt đầu kiểm tra.
+  \item P3 xử lý các giờ theo thứ tự thời gian vì Nowcast phụ thuộc các giờ trước; một giờ trước bị thiếu không chặn việc tính mà chỉ được tính theo quy tắc ít nhất 2 trong 3 giá trị gần nhất~\cite{tcmt1459}.
+  \item P4 tính ngày $d$ chỉ khi cả 24 cửa sổ giờ của ngày đó đã được P3 tính xong (kể cả giờ được gắn cờ thiếu dữ liệu).
+  \item P5 chạy sau P2 và trước P3, P4 của các cửa sổ bị ảnh hưởng, và kích hoạt tính lại các kết quả phụ thuộc.
+  \item P6 chạy độc lập và không làm thay đổi ý nghĩa dữ liệu.
+\end{itemize}
+
+\subsection{Ngân sách độ trễ và khối lượng lô}
+
+Độ trễ đầu cuối được phân bổ cho từng giai đoạn để các mục tiêu ở yêu cầu NFR2 có thể kiểm chứng riêng lẻ. Các giá trị dưới đây là mục tiêu đề xuất, được đo ở Chương~3.
+
+\begin{table}[H]
+\centering
+\caption{Ngân sách độ trễ}
+\label{tab:do-tre}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{3.2cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Giai đoạn} & \textbf{Thành phần độ trễ} & \textbf{Mục tiêu đề xuất} \\
+\hline
+Trạm $\to$ lớp đệm & Truyền mạng và chuyển tiếp & $\le 5$ s \\
+\hline
+Lớp đệm $\to$ Bronze & Chu kỳ kích hoạt (10 s) và thời gian ghi lô & $\le 30$ s \\
+\hline
+Bronze $\to$ Silver & Chu kỳ kích hoạt và thời gian xử lý & $\le 30$ s \\
+\hline
+Silver $\to$ Gold giờ & Chờ dữ liệu trễ (watermark 10 phút), độ lệch lịch và thời gian tính & $\le 20$ phút sau cuối giờ \\
+\hline
+\end{tabularx}
+\end{table}
+
+Với chu kỳ kích hoạt 10 giây, mỗi lô chứa khoảng 10, 200 và 1.000 bản ghi ở các kịch bản S0, S1 và S2, và có 8.640 lô mỗi ngày. Nếu mỗi lô ghi ít nhất một file thì mỗi bảng được ghi liên tục tạo ra tối thiểu khoảng 8.640 file nhỏ mỗi ngày; đây là lý do pipeline P6 thực hiện compaction hằng ngày (mục~\ref{sec:luu-tru-acid}).
+
+\subsection{Truy vết nguồn gốc và nhật ký chạy}
+
+Truy vết nguồn gốc (lineage) được thiết kế theo hai cách. Thứ nhất, mỗi lớp mang vết về lớp trước: Bronze và Silver giữ vị trí trong lớp đệm, gồm \col{source_stream}, \col{source_partition} và \col{source_offset}; mỗi dòng Gold giữ phiên bản chuẩn (\col{aqi_version}), thời điểm tính (\col{computed_at}) và mã lần chạy (\col{run_id}). Thứ hai, mỗi lần chạy của pipeline được ghi vào bảng nhật ký \col{ops.pipeline_run_log}.
+
+\begin{table}[H]
+\centering
+\caption{Bảng \texttt{ops.pipeline\_run\_log}}
+\label{tab:run-log}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{4.2cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Cột} & \textbf{Kiểu} & \textbf{Mô tả} \\
+\hline
+\col{run_id} & chuỗi & Mã lần chạy, duy nhất \\
+\hline
+\col{pipeline_id} & chuỗi & Mã pipeline (P1 đến P6) \\
+\hline
+\col{window_start}, \col{window_end} & thời điểm (UTC) & Khoảng dữ liệu được xử lý \\
+\hline
+\col{input_rows}, \col{output_rows}, \col{rejected_rows} & số nguyên & Số bản ghi vào, ra và bị loại \\
+\hline
+\col{status} & chuỗi & Thành công, thất bại hoặc bị bỏ qua \\
+\hline
+\col{started_at}, \col{finished_at} & thời điểm (UTC) & Thời gian chạy \\
+\hline
+\col{code_version}, \col{aqi_version} & chuỗi & Phiên bản mã và phiên bản chuẩn AQI đã dùng \\
+\hline
+\end{tabularx}
+\end{table}
+
+Nhật ký này phục vụ kiểm toán và tái xử lý: từ một dòng Gold có thể truy được lần chạy đã tạo ra nó, khoảng dữ liệu đầu vào và phiên bản mã, và khi sửa lỗi có thể xác định chính xác các lần chạy cần chạy lại.
+
+%% ------------------------------------------------------------
+\section{Thiết kế bộ giả lập IoT}
+\label{sec:gia-lap}
+
+\subsection{Cấu trúc gói tin}
+
+Mỗi gói tin là một đối tượng JSON gửi từ trạm lên kênh nhắn tin phía thiết bị. Tên trường dùng chữ thường, thời gian ghi theo ISO~8601 ở múi giờ UTC (hậu tố \texttt{Z}); các nồng độ chất ô nhiễm tính bằng \ugm{} cùng đơn vị với bảng ngưỡng của \vnaqi{}~\cite{tcmt1459}.
+
+\begin{table}[H]
+\centering
+\caption{Schema gói tin từ trạm}
+\label{tab:goi-tin}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{2.2cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Trường} & \textbf{Kiểu} & \textbf{Đơn vị} & \textbf{Mô tả} \\
+\hline
+\col{packet_id} & chuỗi (UUID) & -- & Mã duy nhất của gói do trạm sinh \\
+\hline
+\col{station_id} & chuỗi & -- & Mã trạm (ví dụ ST01) \\
+\hline
+\col{seq_no} & số nguyên & -- & Số thứ tự gói tăng dần theo trạm, phát hiện mất hoặc sai thứ tự \\
+\hline
+\col{schema_ver} & chuỗi & -- & Phiên bản schema của gói tin \\
+\hline
+\col{event_time} & chuỗi ISO 8601 & UTC & Thời điểm cảm biến đo \\
+\hline
+\col{pm25}, \col{pm10} & số thực & \ugm & Bụi mịn \pmhai{} và \pmmuoi{} \\
+\hline
+\col{co}, \col{no2}, \col{so2}, \col{o3} & số thực & \ugm & Các khí CO, \noxd, \sox, \ozone \\
+\hline
+\col{temperature} & số thực & $^\circ$C & Nhiệt độ \\
+\hline
+\col{humidity} & số thực & \% & Độ ẩm tương đối \\
+\hline
+\col{pressure} & số thực & hPa & Áp suất \\
+\hline
+\col{wind_speed} & số thực & m/s & Tốc độ gió \\
+\hline
+\col{wind_dir} & số thực & độ & Hướng gió \\
+\hline
+\col{rainfall} & số thực & mm & Lượng mưa tích lũy trong chu kỳ lấy mẫu \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsection{Mô hình sinh dữ liệu}
+
+Giá trị của mỗi thông số tại trạm $s$ ở thời điểm $t$ được sinh theo mô hình
+\begin{equation}
+  x_s(t) = \max\bigl(0,\; \mu_s \cdot f_{\mathrm{ngày}}(t) \cdot f_{\mathrm{mùa}}(t) + \varepsilon_s(t)\bigr),
+  \qquad
+  \varepsilon_s(t) = \varphi\,\varepsilon_s(t-\Delta t) + \sigma\,\eta_t,
+  \label{eq:sinh-du-lieu}
+\end{equation}
+trong đó $\mu_s$ là mức nền riêng của trạm (thể hiện khác biệt giữa các quận), $f_{\mathrm{ngày}}$ là hệ số theo giờ trong ngày với đỉnh vào giờ cao điểm, $f_{\mathrm{mùa}}$ là hệ số theo mùa, và $\varepsilon_s$ là nhiễu tự tương quan bậc một với $\eta_t$ là nhiễu trắng chuẩn. Các hệ số $\mu_s$, $\varphi$, $\sigma$ và dạng của $f_{\mathrm{ngày}}$, $f_{\mathrm{mùa}}$ là tham số cấu hình. Quan hệ giữa các thông số được giữ hợp lý: \pmmuoi{} không nhỏ hơn \pmhai{}; nhiệt độ có chu kỳ theo ngày và theo mùa; độ ẩm thay đổi ngược chiều với nhiệt độ. Hạt giống ngẫu nhiên được cố định để mỗi thực nghiệm tái lập được.
+
+\subsection{Chèn lỗi có chủ đích}
+
+Bộ giả lập chủ động chèn các lỗi mà pipeline phải chịu được. Mỗi loại lỗi có một tham số xác suất; giá trị mặc định dưới đây là đề xuất và đều cấu hình được.
+
+\begin{table}[H]
+\centering
+\caption{Các loại lỗi được chèn và mục đích kiểm tra}
+\label{tab:loi}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{2.3cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Lỗi} & \textbf{Cách chèn} & \textbf{Mục đích kiểm tra} & \textbf{Tham số mặc định} \\
+\hline
+Giá trị thiếu & Đặt một số trường của gói bằng \texttt{null} & Đếm mẫu hợp lệ, cờ đầy đủ & $p_{\mathrm{miss}}=1\%$ \\
+\hline
+Ngoại lệ (spike) & Nhân giá trị với một hệ số lớn trong một mẫu & Phát hiện biến thiên bất thường & $p_{\mathrm{out}}=0{,}5\%$ \\
+\hline
+Giá trị kẹt & Lặp một giá trị trong $N$ mẫu liên tiếp & Phát hiện giá trị không đổi & $p_{\mathrm{stuck}}=0{,}1\%$ \\
+\hline
+Gói trùng & Gửi lại gói với cùng \col{packet_id} & Khử trùng lặp & $p_{\mathrm{dup}}=2\%$ \\
+\hline
+Gói đến trễ & Giữ gói và gửi sau một độ trễ ngẫu nhiên, giữ nguyên \col{event_time} & Watermark, sai thứ tự & $p_{\mathrm{late}}=3\%$ \\
+\hline
+Trạm mất kết nối & Ngừng gửi trong một khoảng rồi gửi bù & Giám sát trạm, xử lý bù & $p_{\mathrm{off}}$ theo ngày \\
+\hline
+Giá trị ngoài miền vật lý & Gán nồng độ âm ($<0$) hoặc độ ẩm $> 100\%$ & Kiểm tra miền giá trị hợp lý (Q5) & $p_{\mathrm{invalid}}=0{,}2\%$ \\
+\hline
+Đồng hồ lệch & Sai lệch thời điểm đo từ vài phút đến một giờ & Phát hiện lệch timestamp (Q4) & $p_{\mathrm{clock\_skew}}=0{,}1\%$ \\
+\hline
+\end{tabularx}
+\end{table}
+
+Bộ giả lập ghi một nhật ký đối chứng gồm số gói và mã gói đã gửi của từng trạm, dùng để đối soát với số gói nhận ở Bronze (mục~\ref{sec:bronze}) và để đánh giá tỉ lệ lỗi đã được phát hiện đúng.
+
+\subsection{Tham số cấu hình}
+
+Bộ giả lập nhận các tham số: số trạm $N$, chu kỳ gửi $\Delta t$, hạt giống ngẫu nhiên, các xác suất lỗi, độ trễ tối đa của gói đến trễ, và địa chỉ kênh nhắn tin. Việc thay $N$ và $\Delta t$ cho phép chạy các kịch bản S0, S1 và S2 của Bảng~\ref{tab:kich-ban}.
+
+%% ------------------------------------------------------------
+\section{Thiết kế thu nhận và lớp Bronze}
+\label{sec:bronze}
+
+\subsection{Kênh gửi, khóa thông điệp và lớp đệm}
+
+Mỗi trạm gửi gói tin vào một kênh có cấu trúc phân cấp theo quận và trạm, có dạng \texttt{aq/<mã quận>/<mã trạm>/telemetry}, với mức giao ít nhất một lần. Bộ chuyển tiếp ghi vào một luồng chung ở lớp đệm (ví dụ tên \texttt{aq.telemetry.raw}), lấy mã trạm làm khóa thông điệp để các gói của cùng một trạm vào cùng phân đoạn và giữ thứ tự theo trạm. Số phân đoạn ban đầu bằng số trạm và được tăng khi mở rộng. Thời hạn lưu giữ của lớp đệm được đặt đủ dài (mặc định đề xuất 7 ngày) để phát lại khi cần.
+
+Bộ chuyển tiếp hoạt động theo nguyên tắc at-least-once: chỉ xác nhận gói của kênh thiết bị sau khi lớp đệm đã ghi nhận; nếu bộ chuyển tiếp chạy lại, một số gói có thể được ghi hai lần vào lớp đệm, và việc khử trùng lặp được xử lý ở lớp Silver.
+
+\subsection{Thiết kế bảng Bronze}
+
+Bronze giữ nguyên dữ liệu thô, chỉ thêm metadata nhận, đúng nguyên tắc của lớp này~\cite{databricks-medallion}. Nội dung gói được lưu dưới dạng chuỗi để không mất dữ liệu khi schema nguồn thay đổi.
+
+\begin{table}[H]
+\centering
+\caption{Bảng \texttt{bronze.telemetry\_raw}}
+\label{tab:bronze}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{3.6cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Cột} & \textbf{Kiểu} & \textbf{Mô tả} \\
+\hline
+\col{payload_raw} & chuỗi & Nội dung gói tin nguyên văn \\
+\hline
+\col{source_stream} & chuỗi & Luồng nguồn ở lớp đệm \\
+\hline
+\col{source_partition} & số nguyên & Phân đoạn \\
+\hline
+\col{source_offset} & số nguyên dài & Vị trí trong phân đoạn \\
+\hline
+\col{source_key} & chuỗi & Khóa thông điệp (mã trạm) \\
+\hline
+\col{source_timestamp} & thời điểm & Thời điểm lớp đệm ghi nhận \\
+\hline
+\col{ingest_time} & thời điểm (UTC) & Thời điểm hệ thống nhận để ghi vào Bronze \\
+\hline
+\col{ingest_date} & ngày & Cột phân vùng \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsection{Ghi vào Bronze và phân vùng}
+
+Tác vụ xử lý luồng đọc từ lớp đệm và ghi vào bảng Bronze ở chế độ nối thêm (append), với chu kỳ kích hoạt cấu hình được (mặc định đề xuất 10 giây). Tiến độ đã xử lý, tức vị trí đã đọc ở lớp đệm, được ghi nhận bằng điểm kiểm (checkpoint) và mỗi lô được ghi theo giao dịch, để khi chạy lại một lô không sinh bản ghi trùng ở Bronze. Tính đúng của cách ghi này phụ thuộc vào cả chuỗi (mục~\ref{sec:mqtt-kafka-spark} của Chương~\ref{chapter:co_so_ly_thuyet}) và được kiểm chứng khi triển khai ở Chương~3. Trùng lặp ở mức nghiệp vụ, chẳng hạn gói được gửi hai lần với cùng \col{packet_id}, vẫn được giữ lại ở Bronze và chỉ được xử lý ở Silver.
+
+Phương án cơ sở phân vùng bảng theo \col{ingest_date}. Phương án so sánh phân vùng theo ngày và theo trạm sẽ được đánh giá ở Chương~3, vì phân vùng mịn làm tăng số file nhỏ (mục~\ref{sec:luu-tru-acid}). Với chu kỳ kích hoạt ngắn, mỗi lô tạo ra các file nhỏ, nên tác vụ bảo trì định kỳ (mục~\ref{sec:dieu-phoi}) thực hiện compaction.
+
+\subsection{Đối soát tính toàn vẹn}
+
+Mục tiêu của lớp Bronze là không mất bản ghi. Việc đối soát so sánh, theo từng trạm và từng khoảng thời gian, số mã gói khác nhau đã gửi trong nhật ký của bộ giả lập với số \col{packet_id} khác nhau xuất hiện ở Bronze. Hai số này phải bằng nhau; độ chênh lệch được ghi nhận như một chỉ số chất lượng. Số bản ghi Bronze lớn hơn số mã gói khác nhau chính là số gói trùng đã chèn.
+
+%% ------------------------------------------------------------
+\section{Thiết kế lớp Silver}
+\label{sec:silver}
+
+\subsection{Nhiệm vụ và bảng Silver}
+
+Silver chuyển dữ liệu thô thành dữ liệu sạch, nhất quán. Tác vụ đọc Bronze, phân tích nội dung JSON theo schema khai báo tường minh, chuẩn hóa kiểu dữ liệu và múi giờ (lưu theo UTC), áp dụng các quy tắc chất lượng, khử trùng lặp và ghi vào bảng sạch; các bản ghi không đạt được ghi vào bảng riêng để truy vết.
+
+\begin{table}[H]
+\centering
+\caption{Bảng \texttt{silver.telemetry\_clean}}
+\label{tab:silver}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{4.2cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Cột} & \textbf{Kiểu} & \textbf{Mô tả} \\
+\hline
+\col{packet_id}, \col{station_id}, \col{seq_no} & chuỗi, chuỗi, số nguyên & Định danh gói và trạm \\
+\hline
+\col{event_time} & thời điểm (UTC) & Thời điểm đo (event time) \\
+\hline
+\col{ingest_time} & thời điểm (UTC) & Thời điểm nhận (để tính độ trễ) \\
+\hline
+\col{pm25} \ldots \col{rainfall} & số thực & Các thông số đo; giá trị không hợp lệ được đặt \texttt{null} \\
+\hline
+\col{quality_flag} & chuỗi & \texttt{OK}, \texttt{SUSPECT} hoặc \texttt{INVALID\_PARTIAL} \\
+\hline
+\col{rules_failed} & mảng chuỗi & Danh sách mã quy tắc vi phạm \\
+\hline
+\col{source_partition}, \col{source_offset} & số nguyên & Vết truy ngược về lớp đệm và Bronze \\
+\hline
+\col{processed_time} & thời điểm (UTC) & Thời điểm xử lý \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsection{Khử trùng lặp và dữ liệu đến trễ}
+
+Khóa nghiệp vụ của một phép đo là cặp (\col{station_id}, \col{event_time}); gói trùng, kể cả khi do bộ chuyển tiếp hay do trạm gửi lại, được loại theo khóa này, giữ bản ghi đến trước. Để giới hạn trạng thái của tác vụ streaming, việc khử trùng lặp được thực hiện trong khoảng watermark (mặc định đề xuất $W=10$ phút, cần chọn lớn hơn độ trễ của phần lớn gói đến trễ do bộ giả lập tạo ra). Gói đến muộn hơn $W$ không còn được xử lý trong luồng mà được ghi vào bảng riêng \col{silver.telemetry_late}; tác vụ bù (mục~\ref{sec:dieu-phoi}) nạp các bản ghi này và tính lại các cửa sổ giờ bị ảnh hưởng ở Gold, theo nguyên lý watermark và xử lý dữ liệu đến trễ~\cite{akidau2015}.
+
+\subsection{Quy tắc chất lượng}
+
+\begin{table}[H]
+\centering
+\caption{Quy tắc chất lượng ở lớp Silver}
+\label{tab:quy-tac-silver}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{1.2cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Mã} & \textbf{Quy tắc} & \textbf{Xử lý} \\
+\hline
+Q1 & Nội dung không phân tích được theo schema & Ghi vào bảng lỗi, lý do \texttt{PARSE\_ERROR} \\
+\hline
+Q2 & Thiếu trường bắt buộc (\col{packet_id}, \col{station_id}, \col{event_time}) & Ghi vào bảng lỗi, lý do \texttt{MISSING\_KEY} \\
+\hline
+Q3 & \col{station_id} không có trong \col{dim_station} & Ghi vào bảng lỗi, lý do \texttt{UNKNOWN\_STATION} \\
+\hline
+Q4 & \col{event_time} lệch khỏi \col{ingest_time} quá dung sai (đồng hồ thiết bị sai, thời gian ở tương lai) & Giữ bản ghi, gắn cờ \texttt{SUSPECT} \\
+\hline
+Q5 & Giá trị ngoài miền vật lý của cảm biến (ví dụ độ ẩm ngoài $[0;100]$, nồng độ âm) & Đặt trường về \texttt{null}, gắn cờ \texttt{INVALID\_PARTIAL} \\
+\hline
+Q6 & Giá trị thiếu (\texttt{null}) & Giữ \texttt{null}, không tính vào số mẫu hợp lệ \\
+\hline
+Q7 & Biến thiên giữa hai mẫu liên tiếp vượt ngưỡng của thông số (spike) & Gắn cờ \texttt{SUSPECT}; mẫu bị gắn cờ không dùng để tính AQI \\
+\hline
+Q8 & Giá trị không đổi trong $N$ mẫu liên tiếp (kẹt) & Gắn cờ \texttt{SUSPECT}; không dùng để tính AQI \\
+\hline
+\end{tabularx}
+\\[2pt]
+
+\end{table}
+
+Việc loại giá trị không hợp lệ trước khi tính AQI đáp ứng yêu cầu của \vnaqi{} rằng dữ liệu đưa vào tính toán đã loại bỏ giá trị sai lệch và qua kiểm soát chất lượng~\cite{tcmt1459}.
+
+\subsection{Bảng bản ghi lỗi}
+
+Bảng \col{silver.telemetry_rejected} lưu các bản ghi không đạt Q1-Q3 với các cột: vị trí trong lớp đệm (\col{source_partition}, \col{source_offset}), nội dung thô, mã quy tắc, lý do và thời điểm phát hiện. Số bản ghi lỗi theo từng quy tắc là chỉ số giám sát (mục~\ref{sec:dieu-phoi}).
+
+%% ------------------------------------------------------------
+\section{Thiết kế lớp Gold theo mô hình chiều}
+\label{sec:gold}
+
+Lớp Gold được thiết kế theo bốn bước của Kimball~\cite{kimball2013}.
+
+\subsection{Bước 1: Chọn quy trình nghiệp vụ}
+
+Quy trình nghiệp vụ là quan trắc chất lượng không khí và thời tiết tại các trạm, được hiện thực ở hai mức tổng hợp mà \vnaqi{} yêu cầu: theo giờ (trung bình 1 giờ, Nowcast, AQI giờ) và theo ngày (trung bình 24 giờ, giá trị lớn nhất theo giờ, trung bình 8 giờ, AQI ngày). Các câu hỏi phân tích ở mục~\ref{sec:bai-toan} đều trả lời được từ hai mức này.
+
+\subsection{Bước 2: Khai báo grain}
+
+Quy ước nhãn giờ được chốt trước: giá trị trung bình 1 giờ được gán nhãn theo thời điểm kết thúc cửa sổ theo giờ địa phương (UTC+7), nghĩa là giá trị có nhãn 01:00 là trung bình của khoảng từ 00:00 đến 01:00. Quy ước này phù hợp với ví dụ của văn bản hướng dẫn, trong đó mỗi ngày có 24 giá trị trung bình 8 giờ gán nhãn từ 1:00 đến 0:00~\cite{tcmt1459}, và cho phép ngày gồm các giá trị có nhãn từ 01:00 đến 00:00 hôm sau tương ứng với khoảng 00:00-24:00 của ngày dương lịch. Văn bản không định nghĩa tường minh nhãn giờ, nên quy ước này là quyết định thiết kế và cần được xác nhận. Do Việt Nam không dùng giờ mùa hè và lệch UTC một số nguyên giờ, ranh giới cửa sổ giờ trùng nhau ở UTC và giờ địa phương, còn ranh giới ngày thì khác nhau nên các phép tổng hợp theo ngày phải tính theo giờ địa phương.
+
+Hai grain được khai báo:
+\begin{itemize}
+  \item \col{fact_aq_hourly}: một trạm trong một cửa sổ giờ;
+  \item \col{fact_aq_daily}: một trạm trong một ngày (24 cửa sổ giờ có nhãn từ 01:00 đến 00:00 hôm sau).
+\end{itemize}
+
+Khi một quận có nhiều trạm, tổng hợp theo quận thực hiện trên nồng độ rồi mới tính AQI, không lấy trung bình các chỉ số AQI của từng trạm, vì AQI là đại lượng không cộng được (mục~\ref{sec:mo-hinh-du-lieu} của Chương~\ref{chapter:co_so_ly_thuyet}). Với cấu hình hiện tại mỗi quận có một trạm nên không cần thêm bảng tổng hợp theo quận.
+
+\subsection{Bước 3: Xác định các dimension}
+
+\begin{table}[H]
+\centering
+\caption{Các bảng dimension}
+\label{tab:dim}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{4.0cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Dimension} & \textbf{Thuộc tính chính} \\
+\hline
+\col{dim_station} & \col{station_key}, \col{station_id}, tên trạm, \col{district_key}, vĩ độ, kinh độ, loại cảm biến, \col{valid_from}, \col{valid_to}, \col{is_current} (slowly changing dimension loại 2~\cite{kimball2013}) \\
+\hline
+\col{dim_district} & \col{district_key}, mã quận, tên quận \\
+\hline
+\col{dim_time} & \col{hour_key} (nhãn giờ kết thúc theo giờ địa phương), ngày, giờ, thứ, tháng, mùa, cờ giờ cao điểm \\
+\hline
+\col{dim_date} & \col{date_key}, ngày, thứ, tháng, mùa, cờ cuối tuần \\
+\hline
+\col{dim_aqi_breakpoint} & Mã chuẩn và phiên bản (ví dụ \vnaqi{} 2019), thông số, loại trung bình (1 giờ, 8 giờ, 24 giờ), mức $i$, $I_i$, $BP_i$, ngày hiệu lực \\
+\hline
+\end{tabularx}
+\end{table}
+
+Bảng ngưỡng AQI được lưu thành dimension có phiên bản, để khi chuẩn thay đổi chỉ cần thêm phiên bản và tính lại từ Silver. Nội dung phiên bản \vnaqi{} 2019 là Bảng~\ref{tab:vn-bp} trong Chương~\ref{chapter:co_so_ly_thuyet}.
+
+\subsection{Bước 4: Xác định các fact}
+
+\begin{table}[H]
+\centering
+\caption{Bảng fact theo giờ \texttt{fact\_aq\_hourly}}
+\label{tab:fact-hourly}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{4.4cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Nhóm cột} & \textbf{Mô tả} \\
+\hline
+\col{hour_key}, \col{station_key}, \col{aqi_standard_key} & Khóa ngoại tới các dimension; khóa chính là (\col{hour_key}, \col{station_key}) \\
+\hline
+\col{window_start}, \col{window_end} & Biên của cửa sổ giờ (UTC) \\
+\hline
+\col{expected_count}, \col{sample_count} & Số mẫu kỳ vọng ($3600/\Delta t$) và số bản ghi Silver thu được trong giờ \\
+\hline
+\col{n_pm25}, \ldots, \col{n_o3} & Số mẫu hợp lệ của từng thông số ô nhiễm \\
+\hline
+\col{avg_pm25}, \ldots, \col{avg_o3} & Trung bình 1 giờ của từng thông số \\
+\hline
+\col{nowcast_pm25}, \col{nowcast_pm10} & Giá trị Nowcast \\
+\hline
+\col{aqi_pm25}, \ldots, \col{aqi_o3} & AQI thông số (theo giờ) \\
+\hline
+\col{aqi_hour}, \col{dominant_pollutant} & AQI giờ tổng hợp và thông số có AQI cao nhất \\
+\hline
+\col{avg_temperature}, \col{avg_humidity}, \col{avg_pressure}, \col{avg_wind_speed}, \col{max_wind_speed}, \col{sum_rainfall} & Tổng hợp thời tiết (hướng gió dùng trung bình vector) \\
+\hline
+\col{completeness_flag}, \col{aqi_status} & Mức đầy đủ của dữ liệu và trạng thái AQI (tính được hay không và lý do) \\
+\hline
+\col{aqi_version}, \col{computed_at}, \col{run_id} & Phiên bản chuẩn, thời điểm tính và mã lần chạy, phục vụ truy vết \\
+\hline
+\end{tabularx}
+\end{table}
+
+Bảng \col{fact_aq_daily} có grain một trạm trong một ngày và gồm: \col{date_key}, \col{station_key}, \col{aqi_standard_key}; số giờ hợp lệ của từng thông số; trung bình 24 giờ của \pmhai{} và \pmmuoi{}; trung bình 1 giờ lớn nhất trong ngày của \sox, CO, \noxd{} và \ozone; trung bình 8 giờ lớn nhất trong ngày của \ozone; AQI thông số theo ngày; \col{aqi_day}, \col{dominant_pollutant}; các cờ đầy đủ; và thông tin truy vết.
+
+\subsection{Quy tắc tính AQI và xử lý dữ liệu thiếu}
+
+Các quy tắc tính tuân thủ Quyết định 1459/QĐ-TCMT~\cite{tcmt1459} như đã trình bày ở Chương~\ref{chapter:co_so_ly_thuyet}: Nowcast cho \pmhai{} và \pmmuoi{} từ 12 giá trị trung bình giờ gần nhất, chỉ tính khi có ít nhất 2 trong 3 giá trị gần nhất; AQI giờ là giá trị lớn nhất của các AQI thông số; AQI ngày dùng trung bình 24 giờ cho bụi, giá trị lớn nhất theo giờ cho các khí và trung bình 8 giờ lớn nhất cho \ozone; làm tròn thành số nguyên. Hệ thống làm tròn nửa lên (half-up) và cài đặt phép làm tròn tường minh thay vì dựa vào hàm mặc định của ngôn ngữ lập trình.
+
+Văn bản không quy định số mẫu tối thiểu để một giờ hay một ngày được coi là đủ khi tính trung bình (chỉ có quy tắc cho Nowcast), vì vậy, cần quy ước trong khâu thiết kế. Các tham số mặc định đề xuất dưới đây, được khai báo trong cấu hình, không phải quy định của văn bản và cần được biện luận (ví dụ bằng thực nghiệm độ nhạy):
+
+\begin{itemize}
+  \item Trung bình 1 giờ của thông số $x$ hợp lệ khi \col{n_x} $\ge \theta_h \cdot$ \col{expected_count}, với $\theta_h = 0{,}75$; ngược lại trung bình giờ của thông số đó bị coi là không có dữ liệu.
+  \item Trung bình 8 giờ hợp lệ khi có ít nhất 6 trong 8 giá trị trung bình giờ hợp lệ.
+  \item Trung bình 24 giờ, và các giá trị lớn nhất trong ngày, hợp lệ khi có ít nhất 18 trong 24 giá trị trung bình giờ hợp lệ.
+  \item AQI giờ hoặc ngày chỉ tính khi có ít nhất một trong hai thông số \pmhai{}, \pmmuoi{} hợp lệ, đúng yêu cầu của \vnaqi{}~\cite{tcmt1459}; nếu không, \col{aqi_status} ghi lý do và AQI để trống.
+  \item \col{completeness_flag} nhận một trong các giá trị \texttt{COMPLETE}, \texttt{PARTIAL}, \\
+  \texttt{INSUFFICIENT} tùy mức đầy đủ.
+\end{itemize}
+
+Trong kiểm thử, các ví dụ tính mẫu của văn bản được dùng làm phép thử đơn vị. Cần lưu ý rằng ở ví dụ AQI giờ, công thức áp vào số liệu của văn bản cho AQI của \noxd{} là 59,35 (làm tròn 59) trong khi văn bản ghi 60; các giá trị mẫu còn lại khớp với công thức. Công thức và bảng ngưỡng được dùng làm chuẩn, và chênh lệch này được ghi nhận trong báo cáo kiểm thử.
+
+\subsection{Cách tạo Gold và tính idempotent}
+
+Tác vụ batch tính Gold theo giờ chạy mỗi giờ, trễ một khoảng (mặc định đề xuất 15 phút sau khi hết giờ) để chờ dữ liệu trễ trong khoảng watermark; do đó AQI giờ khả dụng sau khoảng 15 đến 20 phút kể từ cuối giờ. Tác vụ ghi vào bảng bằng thao tác ghi đè đúng phân vùng hoặc gộp theo khóa (\col{hour_key}, \col{station_key}), nên chạy lại cùng một khoảng thời gian cho cùng kết quả mà không sinh trùng. Nowcast của giờ $t$ đọc 12 giá trị trung bình giờ gần nhất từ chính bảng fact. Tác vụ tính theo ngày chạy sau khi ngày kết thúc cộng thêm khoảng chờ. Khi tác vụ bù nạp dữ liệu đến muộn, các cửa sổ giờ bị ảnh hưởng và các Nowcast, AQI ngày liên quan được tính lại theo thứ tự phụ thuộc.
+
+%% ------------------------------------------------------------
+\section{Thiết kế lớp phục vụ, dashboard và cảnh báo}
+\label{sec:phuc-vu}
+
+Lớp phục vụ truy vấn trực tiếp các bảng lakehouse. Để đơn giản hóa truy vấn của người dùng và của dashboard, các view được định nghĩa trên bảng Gold:
+\begin{itemize}
+  \item View AQI hiện tại: giá trị giờ mới nhất của từng trạm kèm mức đánh giá;
+  \item View xu hướng: AQI giờ và ngày theo thời gian của từng trạm;
+  \item View so sánh trạm: xếp hạng các trạm theo AQI và thông số chính;
+  \item View chất lượng dữ liệu: mức đầy đủ và số bản ghi lỗi theo trạm.
+\end{itemize}
+
+Dashboard gồm: bản đồ 5 quận tô màu theo mức \vnaqi{} (dùng bảng màu của Quyết định 1459/QĐ-TCMT: xanh, vàng, da cam, đỏ, tím, nâu~\cite{tcmt1459}); biểu đồ diễn biến AQI giờ và ngày; bảng so sánh giữa các trạm kèm thông số có AQI cao nhất; biểu đồ thời tiết đối chiếu với AQI; và bảng trạng thái trạm (trực tuyến hay mất kết nối, mức đầy đủ dữ liệu).
+
+Cảnh báo được cấu hình theo ba nhóm: AQI giờ đạt hoặc vượt một ngưỡng mức (mặc định đề xuất mức Kém, từ 101); trạm không gửi dữ liệu trong một khoảng (mặc định đề xuất 5 phút); và độ trễ đầu cuối hoặc độ trễ tiêu thụ ở lớp đệm vượt ngưỡng.
+
+%% ------------------------------------------------------------
+\section{Thiết kế điều phối, kiểm tra chất lượng và giám sát}
+\label{sec:dieu-phoi}
+
+\subsection{Các DAG điều phối}
+
+\begin{table}[H]
+\centering
+\caption{Các tác vụ điều phối}
+\label{tab:dag}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{4.7cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Tác vụ} & \textbf{Lịch} & \textbf{Nhiệm vụ} \\
+\hline
+\col{dq_bronze_reconcile} & Mỗi giờ & Đối soát số gói gửi và nhận ở Bronze, ghi chỉ số \\
+\hline
+\col{silver_validate_batch} & Mỗi giờ & Chạy các quy tắc Q7, Q8 trên cửa sổ vừa kết thúc \\
+\hline
+\col{gold_hourly} & Mỗi giờ, trễ 15 phút & Tính \col{fact_aq_hourly} cho giờ vừa kết thúc \\
+\hline
+\col{gold_daily} & Mỗi ngày & Tính \col{fact_aq_daily} cho ngày vừa kết thúc \\
+\hline
+\col{late_reprocess} & Mỗi ngày & Nạp dữ liệu đến muộn và tính lại các cửa sổ bị ảnh hưởng \\
+\hline
+\col{delta_maintenance} & Mỗi ngày & Compaction các bảng và dọn file cũ \\
+\hline
+\end{tabularx}
+\end{table}
+
+Các tác vụ streaming (từ lớp đệm sang Bronze, từ Bronze sang Silver) chạy liên tục do engine xử lý quản lý; bộ điều phối chủ yếu điều phối các tác vụ batch và kiểm tra, đúng vai trò của điều phối đã nêu ở Chương~\ref{chapter:co_so_ly_thuyet}.
+
+\subsection{Kiểm tra chất lượng theo lớp}
+
+Quy tắc kiểm tra được khai báo theo từng lớp: ở Bronze là đối soát số gói và khả năng phân tích nội dung; ở Silver là các quy tắc Q1-Q8; ở Gold là mức đầy đủ của giờ và ngày, tính nhất quán của AQI so với bảng ngưỡng (AQI giờ bằng giá trị lớn nhất của AQI thông số) và tính duy nhất của khóa (\col{hour_key}, \col{station_key}). Kết quả kiểm tra được ghi lại để theo dõi theo thời gian.
+
+\subsection{Chỉ số giám sát}
+
+\begin{table}[H]
+\centering
+\caption{Các chỉ số giám sát pipeline}
+\label{tab:giam-sat}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{4.2cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Chỉ số} & \textbf{Cách tính} \\
+\hline
+Độ trễ đầu cuối & Thời điểm dữ liệu khả dụng ở Silver hoặc Gold trừ \col{event_time}, theo phân vị \\
+\hline
+Độ trễ tiêu thụ & Vị trí mới nhất ở lớp đệm trừ vị trí đã xử lý \\
+\hline
+Thông lượng & Số bản ghi xử lý mỗi giây ở từng lớp \\
+\hline
+Số bản ghi lỗi & Số bản ghi bị loại theo từng mã quy tắc theo thời gian \\
+\hline
+Trạm mất kết nối & Số trạm không có gói mới trong khoảng định trước \\
+\hline
+Mức đầy đủ & Tỉ lệ \col{sample_count} trên \col{expected_count} theo trạm và giờ \\
+\hline
+Số file nhỏ & Số file và kích thước trung bình file của từng bảng lakehouse \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsection{Bảng tham số cấu hình}
+
+\begin{table}[H]
+\centering
+\caption{Các tham số cấu hình chính (giá trị mặc định đề xuất)}
+\label{tab:tham-so}
+\small
+\begin{tabularx}{\textwidth}{
+    |>{\raggedright\arraybackslash}p{3.2cm}
+    |Y
+    |Y
+    |Y|
+}
+\hline
+\textbf{Tham số} & \textbf{Mặc định} & \textbf{Ý nghĩa} \\
+\hline
+Số trạm $N$ & 5 & Số trạm giả lập \\
+\hline
+Chu kỳ gửi $\Delta t$ & 5 s & Chu kỳ gửi gói của mỗi trạm \\
+\hline
+Xác suất lỗi & Bảng~\ref{tab:loi} & Tỉ lệ từng loại lỗi chèn \\
+\hline
+Thời hạn lưu giữ ở lớp đệm & 7 ngày & Khả năng phát lại từ lớp đệm \\
+\hline
+Chu kỳ kích hoạt streaming & 10 s & Tần suất ghi lô vào Bronze và Silver \\
+\hline
+Watermark $W$ & 10 phút & Ngưỡng dữ liệu đến trễ trong luồng \\
+\hline
+Trễ chạy \col{gold_hourly} & 15 phút & Thời gian chờ trước khi tính giờ \\
+\hline
+Ngưỡng đầy đủ $\theta_h$ & 0,75 & Tỉ lệ mẫu hợp lệ tối thiểu của một giờ \\
+\hline
+Số giờ hợp lệ tối thiểu & 6/8 và 18/24 & Cho trung bình 8 giờ và 24 giờ \\
+\hline
+\end{tabularx}
+\end{table}
+
+%% ------------------------------------------------------------
+\section{Tổng kết chương}
+\label{sec:tong-ket-ch3}
+
+Chương này phát biểu bài toán theo dõi chất lượng không khí và thời tiết từ 5 trạm IoT giả lập, phân tích yêu cầu và khối lượng dữ liệu, rồi áp dụng phương pháp thiết kế Medallion kết hợp mô hình chiều Kimball để thiết kế hệ thống ở mức logic: các thành phần và yêu cầu đối với giải pháp kỹ thuật, kiến trúc ba lớp Bronze, Silver, Gold, thiết kế data pipeline (các pipeline con, ngữ nghĩa giao nhận theo chặng, idempotency, hợp đồng dữ liệu, phục hồi và chạy bù, điều kiện kích hoạt, ngân sách độ trễ, truy vết), thiết kế bộ giả lập, quy tắc làm sạch, mô hình fact và dimension theo \vnaqi{}, lớp phục vụ, điều phối và giám sát. Thiết kế nhấn mạnh các nguyên lý đã nêu ở Chương~\ref{chapter:co_so_ly_thuyet}: giữ dữ liệu thô, chấp nhận at-least-once ở từng chặng và khử trùng lặp bằng khóa nghiệp vụ, ghi idempotent, xử lý dữ liệu đến trễ bằng watermark kèm tác vụ bù, và tính AQI đúng theo \vnaqi{} từ dữ liệu đã qua kiểm soát chất lượng. Chương~3 lựa chọn giải pháp kỹ thuật cụ thể cho từng thành phần, triển khai, thử nghiệm và đánh giá khả năng mở rộng.

@@ -1,6 +1,6 @@
 """Kiểm tra 1: Spark ghi và đọc bảng Delta Lake trên kho S3 (SILO).
 
-Chạy:  docker compose exec spark python scripts/smoke_1_delta_s3.py
+Chạy:  docker compose exec spark python scripts/smoke/smoke_1_delta_s3.py
 Kết quả mong đợi: in ra 4 dòng dữ liệu (3 dòng ghi đầu, 1 dòng nối thêm) và lịch sử có 2 phiên bản.
 """
 from common import get_spark, s3a

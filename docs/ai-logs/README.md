@@ -10,6 +10,8 @@ throughout the project development process.
 ## 2. System analysis and design
 - [Session_03](02-analysis-and-design/Session_03_Analysis_and_design.md)
 
+## 3. Deployment
+- [Session_04](03-deployment/Session_04_Deployment.md)
 
 ##  Documentation Guidelines
 

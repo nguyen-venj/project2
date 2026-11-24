@@ -9,24 +9,26 @@ Môi trường chạy bằng Docker Compose gồm: kho S3 (SILO), broker MQTT (M
 - Cổng trống trên máy: 9000, 9001 (kho S3), 1883 (MQTT), 29092 (Kafka), 4040 (Spark UI).
 - Kết nối mạng ở lần chạy đầu để kéo image và tải JAR.
 
-## 2. Cấu trúc thư mục
+## 2. Các file của tuần này
+
+Cấu trúc đầy đủ của đồ án nằm trong `README.md` ở thư mục gốc. Các file thuộc môi trường tuần 5:
 
 ```
-lakehouse-env/
-  docker-compose.yml
-  .env                      # tên image, tài khoản S3 (chỉ cho máy cá nhân)
-  mosquitto/mosquitto.conf
-  spark/Dockerfile          # PySpark 4.0.1 + Delta Lake 4.0.1 + Java 17
-  scripts/                  # script kiểm tra (gắn vào container tại /workspace/scripts)
-  src/                      # mã nguồn các tuần sau (simulator, job streaming...)
+docker-compose.yml                # khai báo các dịch vụ (dùng chung cho cả đồ án)
+.env                              # tạo từ .env.example; tài khoản S3, tên image (KHÔNG đưa lên Git)
+docker/spark/Dockerfile           # PySpark 4.0.1 + Delta Lake 4.0.1 + Java 17
+docker/mosquitto/mosquitto.conf   # cấu hình broker MQTT
+scripts/smoke/                    # ba script kiểm tra tích hợp (chạy trong container spark)
 ```
+
+Trước lần chạy đầu: sao chép `.env.example` thành `.env` (`copy .env.example .env` trong PowerShell) và đổi mật khẩu S3 nếu muốn.
 
 ## 3. Các bước thực hiện
 
 **Bước 1. Vào thư mục dự án và kiểm tra cấu hình**
 
 ```bash
-cd lakehouse-env
+cd do-an-lakehouse-aq
 docker compose config > /dev/null && echo "Cau hinh hop le"
 ```
 
@@ -62,9 +64,9 @@ docker compose exec mosquitto mosquitto_pub -t "test/hello" -m "xin chao"
 **Bước 5. Chạy ba script kiểm tra tích hợp**
 
 ```bash
-docker compose exec spark python scripts/smoke_1_delta_s3.py
-docker compose exec spark python scripts/smoke_2_kafka_to_delta.py
-docker compose exec spark python scripts/smoke_3_mqtt.py
+docker compose exec spark python scripts/smoke/smoke_1_delta_s3.py
+docker compose exec spark python scripts/smoke/smoke_2_kafka_to_delta.py
+docker compose exec spark python scripts/smoke/smoke_3_mqtt.py
 ```
 
 - `smoke_1`: Spark ghi và đọc bảng Delta trên S3. Lần đầu sẽ tải JAR (vài trăm MB), nên chậm; các lần sau dùng cache.

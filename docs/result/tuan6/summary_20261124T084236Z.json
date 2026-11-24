@@ -1,0 +1,231 @@
+{
+  "config": {
+    "stations": 50,
+    "interval_s": 0.5,
+    "seed": 42,
+    "speedup": 2.0,
+    "duration_s": 300.0,
+    "faults_enabled": true,
+    "sim_start": "2026-11-24T08:42:36.483Z"
+  },
+  "unique_packets_generated": 30000,
+  "transmissions": 30625,
+  "pending_at_end": 545,
+  "flushed_on_exit": true,
+  "max_lag_s": 0.0,
+  "wall_seconds": 151.103,
+  "tag_counts": {
+    "clock_skew": 33,
+    "dup_copy": 625,
+    "flushed_on_exit": 545,
+    "invalid": 68,
+    "late": 928,
+    "late_beyond_watermark": 97,
+    "missing": 324,
+    "spike": 151,
+    "stuck": 292
+  },
+  "per_station": {
+    "ST01": {
+      "generated": 600,
+      "transmissions": 609
+    },
+    "ST02": {
+      "generated": 600,
+      "transmissions": 613
+    },
+    "ST03": {
+      "generated": 600,
+      "transmissions": 611
+    },
+    "ST04": {
+      "generated": 600,
+      "transmissions": 611
+    },
+    "ST05": {
+      "generated": 600,
+      "transmissions": 611
+    },
+    "ST06": {
+      "generated": 600,
+      "transmissions": 612
+    },
+    "ST07": {
+      "generated": 600,
+      "transmissions": 616
+    },
+    "ST08": {
+      "generated": 600,
+      "transmissions": 611
+    },
+    "ST09": {
+      "generated": 600,
+      "transmissions": 615
+    },
+    "ST10": {
+      "generated": 600,
+      "transmissions": 615
+    },
+    "ST11": {
+      "generated": 600,
+      "transmissions": 608
+    },
+    "ST12": {
+      "generated": 600,
+      "transmissions": 615
+    },
+    "ST13": {
+      "generated": 600,
+      "transmissions": 614
+    },
+    "ST14": {
+      "generated": 600,
+      "transmissions": 619
+    },
+    "ST15": {
+      "generated": 600,
+      "transmissions": 615
+    },
+    "ST16": {
+      "generated": 600,
+      "transmissions": 610
+    },
+    "ST17": {
+      "generated": 600,
+      "transmissions": 613
+    },
+    "ST18": {
+      "generated": 600,
+      "transmissions": 616
+    },
+    "ST19": {
+      "generated": 600,
+      "transmissions": 615
+    },
+    "ST20": {
+      "generated": 600,
+      "transmissions": 612
+    },
+    "ST21": {
+      "generated": 600,
+      "transmissions": 611
+    },
+    "ST22": {
+      "generated": 600,
+      "transmissions": 610
+    },
+    "ST23": {
+      "generated": 600,
+      "transmissions": 618
+    },
+    "ST24": {
+      "generated": 600,
+      "transmissions": 613
+    },
+    "ST25": {
+      "generated": 600,
+      "transmissions": 614
+    },
+    "ST26": {
+      "generated": 600,
+      "transmissions": 612
+    },
+    "ST27": {
+      "generated": 600,
+      "transmissions": 614
+    },
+    "ST28": {
+      "generated": 600,
+      "transmissions": 611
+    },
+    "ST29": {
+      "generated": 600,
+      "transmissions": 614
+    },
+    "ST30": {
+      "generated": 600,
+      "transmissions": 611
+    },
+    "ST31": {
+      "generated": 600,
+      "transmissions": 612
+    },
+    "ST32": {
+      "generated": 600,
+      "transmissions": 612
+    },
+    "ST33": {
+      "generated": 600,
+      "transmissions": 616
+    },
+    "ST34": {
+      "generated": 600,
+      "transmissions": 610
+    },
+    "ST35": {
+      "generated": 600,
+      "transmissions": 615
+    },
+    "ST36": {
+      "generated": 600,
+      "transmissions": 609
+    },
+    "ST37": {
+      "generated": 600,
+      "transmissions": 613
+    },
+    "ST38": {
+      "generated": 600,
+      "transmissions": 613
+    },
+    "ST39": {
+      "generated": 600,
+      "transmissions": 613
+    },
+    "ST40": {
+      "generated": 600,
+      "transmissions": 613
+    },
+    "ST41": {
+      "generated": 600,
+      "transmissions": 613
+    },
+    "ST42": {
+      "generated": 600,
+      "transmissions": 609
+    },
+    "ST43": {
+      "generated": 600,
+      "transmissions": 615
+    },
+    "ST44": {
+      "generated": 600,
+      "transmissions": 612
+    },
+    "ST45": {
+      "generated": 600,
+      "transmissions": 615
+    },
+    "ST46": {
+      "generated": 600,
+      "transmissions": 610
+    },
+    "ST47": {
+      "generated": 600,
+      "transmissions": 609
+    },
+    "ST48": {
+      "generated": 600,
+      "transmissions": 610
+    },
+    "ST49": {
+      "generated": 600,
+      "transmissions": 604
+    },
+    "ST50": {
+      "generated": 600,
+      "transmissions": 613
+    }
+  },
+  "sent_log": "data/sent_log/sent_20261124T084236Z.jsonl"
+}
