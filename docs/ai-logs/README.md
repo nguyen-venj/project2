@@ -12,6 +12,7 @@ throughout the project development process.
 
 ## 3. Deployment
 - [Session_04](03-deployment/Session_04_Deployment.md)
+- [Session_05](03-deployment/Session_05_Tang_Bronze.md)
 
 ##  Documentation Guidelines
 

@@ -1,0 +1,552 @@
+\providecommand{\vnaqi}{VN\_AQI}
+\providecommand{\pmhai}{PM\ensuremath{_{2.5}}}
+\providecommand{\pmmuoi}{PM\ensuremath{_{10}}}
+\providecommand{\noxd}{NO\ensuremath{_2}}
+\providecommand{\sox}{SO\ensuremath{_2}}
+\providecommand{\ozone}{O\ensuremath{_3}}
+\providecommand{\ugm}{\ensuremath{\mu}g/m\ensuremath{^3}}
+\providecommand{\col}[1]{\texttt{\detokenize{#1}}}
+\usetikzlibrary{arrows.meta, positioning, fit, calc}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\emergencystretch=3em
+
+\chapter{Phân tích và thiết kế hệ thống}
+\label{chap:phan-tich-thiet-ke}
+
+Chương này phát biểu bài toán, phân tích yêu cầu và áp dụng phương pháp thiết kế đã chọn để thiết kế hệ thống ở mức logic: kiến trúc theo vùng lấy Medallion làm trục tinh chế dữ liệu và mô hình chiều của Kimball, cùng các nguyên lý pipeline ở Chương~\ref{chap:co-so-ly-thuyet}. Việc lựa chọn giải pháp kỹ thuật cụ thể và triển khai được trình bày ở Chương~\ref{chap:trien-khai}; kiểm thử và đánh giá được trình bày ở Chương~4.
+
+%% ------------------------------------------------------------
+\section{Phát biểu bài toán}
+\label{sec:bai-toan}
+
+Theo dõi chất lượng không khí theo khu vực và gần thời gian thực đòi hỏi thu thập dữ liệu liên tục từ nhiều trạm cảm biến, làm sạch, quy đổi sang chỉ số chất lượng không khí và cung cấp cho người dùng dưới dạng truy vấn, bản đồ và cảnh báo. Dữ liệu IoT thường có lỗi (thiếu, nhiễu, trùng, đến trễ) và nhu cầu mở rộng (thêm trạm, tăng tần suất, thêm cảm biến). Mục tiêu của đề tài là xây dựng hệ thống lakehouse và data pipeline có khả năng thu nhận liên tục dữ liệu từ các trạm IoT giả lập và lưu giữ nguyên bản dữ liệu thô; làm sạch dữ liệu, xử lý gói trùng, gói đến trễ, giá trị thiếu và ngoại lệ, ghi nhận bản ghi lỗi để truy vết; tính \vnaqi{} theo giờ và theo ngày từ dữ liệu đã qua kiểm soát chất lượng, tổng hợp theo trạm và quận; đồng thời cho phép truy vấn SQL, trực quan hóa, cảnh báo và chứng minh bằng thực nghiệm khả năng mở rộng.
+
+Phạm vi. Hệ thống giả lập 5 trạm quan trắc tại 5 quận ở Hà Nội, mỗi trạm gửi một gói tin theo chu kỳ (mặc định 5 giây, thay đổi được). Dữ liệu giả lập có quy luật theo giờ, theo mùa, có nhiễu và lỗi chèn có chủ đích. Thiết bị thật, hiệu chuẩn cảm biến và dữ liệu dự báo thời tiết nằm ngoài phạm vi. Chỉ số được tính theo \vnaqi{}~\cite{tcmt1459}. Hệ thống phải trả lời được: chỉ số hiện tại và mức của từng quận; diễn biến theo giờ, ngày, mùa; trạm nào cao nhất và chất ô nhiễm chính; mối liên hệ với thời tiết; và dữ liệu của trạm nào đang thiếu hoặc đáng ngờ.
+
+\begin{table}[H]
+\centering
+\caption{Danh sách trạm giả lập}
+\label{tab:tram}
+\small
+\begin{tabularx}{\textwidth}{|l|Y|Y|Y|}
+\hline
+\textbf{Mã trạm} & \textbf{Quận} & \textbf{Vĩ độ} & \textbf{Kinh độ} \\
+\hline
+ST01 & Cầu Giấy & 21.0362 & 105.7906 \\
+\hline
+ST02 & Hai Bà Trưng & 21.0041 & 105.8438 \\
+\hline
+ST03 & Hoàn Kiếm & 21.0285 & 105.8542 \\
+\hline
+ST04 & Đống Đa & 21.0180 & 105.8290 \\
+\hline
+ST05 & Tây Hồ & 21.0680 & 105.8200 \\
+\hline
+\end{tabularx}
+\end{table}
+
+%% ------------------------------------------------------------
+\section{Phân tích yêu cầu}
+\label{sec:yeu-cau}
+
+\begin{table}[H]
+\centering
+\caption{Yêu cầu chức năng}
+\label{tab:fr}
+\small
+\begin{tabularx}{\textwidth}{|L{1.2cm}|Y|}
+\hline
+\textbf{Mã} & \textbf{Yêu cầu} \\
+\hline
+FR1 & Giả lập dữ liệu các trạm, cấu hình được số trạm, chu kỳ gửi, tỉ lệ lỗi và hạt giống ngẫu nhiên. \\
+\hline
+FR2 & Nhận dữ liệu từ trạm qua kênh nhắn tin nhẹ và chuyển vào lớp đệm luồng có thể phát lại, bảo toàn khóa trạm và thứ tự trong từng trạm. \\
+\hline
+FR3 & Lưu nguyên bản dữ liệu thô (vùng Raw) kèm metadata nhận (thời điểm nhận, vị trí trong lớp đệm). \\
+\hline
+FR4 & Làm sạch, chuẩn hóa kiểu và múi giờ, khử trùng lặp, xử lý dữ liệu đến trễ, ghi bản ghi lỗi vào bảng riêng (vùng Cleansed, Quarantine). \\
+\hline
+FR5 & Tính trung bình giờ và ngày, AQI giờ và AQI ngày theo \vnaqi{}, tổng hợp theo trạm và quận (vùng Curated). \\
+\hline
+FR6 & Truy vấn SQL; dashboard gồm bản đồ 5 quận, diễn biến AQI, so sánh trạm; cảnh báo khi AQI vượt ngưỡng, trạm mất kết nối, pipeline chậm. \\
+\hline
+FR7 & Kiểm tra chất lượng ở từng vùng và giám sát pipeline. \\
+\hline
+FR8 & Chạy lại và tái xử lý một khoảng thời gian mà không sinh bản ghi trùng. \\
+\hline
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Yêu cầu phi chức năng}
+\label{tab:nfr}
+\small
+\begin{tabularx}{\textwidth}{|L{1.4cm}|L{3.2cm}|Y|}
+\hline
+\textbf{Mã} & \textbf{Thuộc tính} & \textbf{Yêu cầu} \\
+\hline
+NFR1 & Khả năng mở rộng & Tăng tần suất và số trạm theo các kịch bản ở Bảng~\ref{tab:kich-ban} mà chỉ đổi tham số và tài nguyên, không đổi kiến trúc. \\
+\hline
+NFR2 & Độ trễ & Mục tiêu đề xuất: dữ liệu thô khả dụng ở Raw trong 1 phút sau khi nhận; AQI giờ khả dụng trong 20 phút sau cuối giờ (gồm thời gian chờ dữ liệu trễ). \\
+\hline
+NFR3 & Độ tin cậy, tính đúng & Không mất bản ghi đã nhận; kết quả đúng khi có gói trùng; chạy lại một tác vụ cho cùng kết quả (idempotent). \\
+\hline
+NFR4 & Truy vết, chất lượng & Mỗi bản ghi truy ngược được về vị trí trong lớp đệm; AQI chỉ tính từ dữ liệu đã qua kiểm soát chất lượng, kèm cờ về mức đầy đủ. \\
+\hline
+NFR5 & Tuân thủ và triển khai & Tính AQI đúng \vnaqi{}; chạy được trên một máy cá nhân, dùng giải pháp mã nguồn mở, tái lập được từ mã nguồn. \\
+\hline
+\end{tabularx}
+\end{table}
+
+Khối lượng dữ liệu. Với $N$ trạm và chu kỳ gửi $\Delta t$ (giây), tốc độ dữ liệu là $N/\Delta t$ bản ghi mỗi giây. Bảng~\ref{tab:kich-ban} tính cho ba kịch bản; dung lượng thô giả định mỗi gói JSON khoảng 300 byte (cần đo lại). Ở kịch bản S0 dữ liệu rất nhỏ so với khả năng của hệ quản trị thông thường; lý do chọn lakehouse là khả năng giữ dữ liệu thô, schema linh hoạt và mở rộng đến S1, S2 (mục~\ref{sec:dw-dl-lh}).
+
+\begin{table}[H]
+\centering
+\caption{Ba kịch bản khối lượng dữ liệu}
+\label{tab:kich-ban}
+\small
+\begin{tabularx}{\textwidth}{|L{1.2cm}|Y|Y|Y|Y|Y|}
+\hline
+\textbf{Mã} & \textbf{Số trạm} & \textbf{Chu kỳ} & \textbf{Bản ghi/giây} & \textbf{Bản ghi/ngày} & \textbf{Thô/ngày} \\
+\hline
+S0 & 5 & 5 s & 1 & 86.400 & khoảng 26 MB \\
+\hline
+S1 & 20 & 1 s & 20 & 1.728.000 & khoảng 518 MB \\
+\hline
+S2 & 50 & 0,5 s & 100 & 8.640.000 & khoảng 2,6 GB \\
+\hline
+\end{tabularx}
+\end{table}
+
+%% ------------------------------------------------------------
+\section{Phương pháp thiết kế áp dụng}
+\label{sec:phuong-phap}
+
+Thiết kế theo quy trình sáu bước, với hai trụ cột là kiến trúc theo vùng lấy Medallion làm trục tinh chế (mục~\ref{sec:medallion}) và mô hình chiều của Kimball~\cite{kimball2013} (mục~\ref{sec:mo-hinh-du-lieu}): (1)~xác định yêu cầu và câu hỏi phân tích, ước lượng khối lượng (mục~\ref{sec:bai-toan}, \ref{sec:yeu-cau}); (2)~chọn kiến trúc vùng và gán yêu cầu cho từng vùng (mục~\ref{sec:kien-truc}); (3)~thiết kế xử lý theo nguyên tắc pipeline tin cậy gồm khóa duy nhất, khử trùng lặp, idempotent, phát lại và ngữ nghĩa giao nhận theo chặng (mục~\ref{sec:pipeline-thiet-ke}); (4)~thiết kế nguồn, thu nhận và các vùng dữ liệu (mục~\ref{sec:gia-lap} đến~\ref{sec:curated}); (5)~thiết kế mô hình chiều theo bốn quyết định của Kimball gồm quy trình nghiệp vụ, grain, dimension và fact (mục~\ref{sec:curated}); và (6)~thiết kế phục vụ, điều phối, chất lượng và giám sát (mục~\ref{sec:van-hanh}), qua đó xác định yêu cầu đối với giải pháp kỹ thuật để chọn ở Chương~\ref{chap:trien-khai}.
+
+%% ------------------------------------------------------------
+\section{Kiến trúc tổng thể}
+\label{sec:kien-truc}
+
+\subsection{Mô hình vùng (zone)}
+\label{sec:zones}
+
+Kiến trúc được tổ chức theo vùng thay vì cố định ba lớp; mỗi vùng có vai trò và quy tắc ghi riêng. Cách này phù hợp thực tế: Medallion gồm ít nhất ba vùng~\cite{ms-mdw,fabric-medallion} và các pipeline lớn thường có thêm vùng landing trước Bronze~\cite{databricks-deploy} (mục~\ref{sec:zone-ly-thuyet}). Medallion được giữ làm trục tinh chế: dữ liệu đi qua các vùng Raw, Cleansed, Curated ứng với các lớp Bronze, Silver, Gold. Chương dùng tên Bronze, Silver, Gold khi nói về mức tinh chế và tên vùng (Raw, Cleansed, Curated) khi nói về vị trí lưu trữ và tên bảng.
+
+\begin{table}[H]
+\centering
+\caption{Các vùng của hệ thống}
+\label{tab:zones}
+\footnotesize
+\begin{tabularx}{\textwidth}{|L{2.0cm}|L{1.7cm}|L{3.0cm}|L{4.0cm}|Y|}
+\hline
+\textbf{Vùng} & \textbf{Lớp Medallion} & \textbf{Vai trò} & \textbf{Nội dung} & \textbf{Quy tắc ghi} \\
+\hline
+Ingestion và Landing & trước Bronze & Tiếp nhận, đệm, cho phép phát lại & Kênh nhắn tin phía thiết bị, bộ chuyển tiếp, lớp đệm luồng & Chỉ nối thêm; lưu giữ có thời hạn \\
+\hline
+Raw & Bronze & Giữ dữ liệu thô, nguồn sự thật để tái xử lý & \texttt{raw.\allowbreak telemetry} & Chỉ nối thêm, bất biến; một tác vụ ghi (P1) \\
+\hline
+Cleansed & Silver & Dữ liệu sạch, chuẩn hóa, không trùng & \texttt{cleansed.\allowbreak telemetry} & Ghi bởi P2 và P5; khóa (\texttt{station\_id}, \texttt{event\_time}) \\
+\hline
+Quarantine & nhánh của Silver & Cách ly bản ghi lỗi và gói trễ & \texttt{quarantine.\allowbreak telemetry\_\allowbreak rejected}, \texttt{quarantine.\allowbreak telemetry\_\allowbreak late} & Chỉ nối thêm; kèm mã quy tắc và lý do \\
+\hline
+Curated & Gold & Dữ liệu tổng hợp theo mô hình chiều & \texttt{curated.\allowbreak fact\_\allowbreak aq\_\allowbreak hourly}, \texttt{curated.\allowbreak fact\_\allowbreak aq\_\allowbreak daily} & Ghi đè hoặc gộp theo khóa; kèm phiên bản chuẩn AQI \\
+\hline
+Reference & dùng chung & Dimension và tham chiếu dùng chung & \texttt{ref.\allowbreak dim\_\allowbreak station}, \texttt{ref.\allowbreak dim\_\allowbreak district}, \texttt{ref.\allowbreak dim\_\allowbreak time}, \texttt{ref.\allowbreak dim\_\allowbreak date}, \texttt{ref.\allowbreak dim\_\allowbreak aqi\_\allowbreak breakpoint} & Thay đổi có kiểm soát, có phiên bản \\
+\hline
+Serving & ngoài Medallion & Phơi bày dữ liệu cho người dùng & View, dashboard, cảnh báo & Chỉ đọc \\
+\hline
+Ops & vận hành & Siêu dữ liệu vận hành, kết quả kiểm tra chất lượng & \texttt{ops.\allowbreak pipeline\_\allowbreak run\_\allowbreak log}, \texttt{ops.\allowbreak dq\_\allowbreak results} & Ghi bởi các pipeline; chỉ nối thêm \\
+\hline
+\end{tabularx}
+\end{table}
+
+Phạm vi đồ án: vùng Landing là vùng logic: dữ liệu đến từ một nguồn dạng luồng nên lớp đệm luồng đảm nhiệm vai trò landing, không có landing dạng file (landing vật lý là hướng mở rộng nếu còn thời gian). Các vùng Quarantine, Reference, Ops là các bảng nhỏ trong cùng lakehouse; không xây vùng thử nghiệm, không chia theo miền nghiệp vụ. Bảng \texttt{raw.telemetry} chỉ có một tiến trình ghi, còn \texttt{cleansed.telemetry} có hai (P2 và P5), là điểm cần kiểm chứng khi triển khai.
+
+\subsection{Thành phần logic và yêu cầu đối với giải pháp}
+
+Hệ thống được phân rã thành các thành phần logic; các yêu cầu dưới đây là tiêu chí để chọn giải pháp cụ thể ở Chương~\ref{chap:trien-khai}.
+
+\begin{table}[H]
+\centering
+\caption{Thành phần logic và yêu cầu đối với giải pháp kỹ thuật}
+\label{tab:thanh-phan}
+\small
+\begin{tabularx}{\textwidth}{|L{3.4cm}|Y|}
+\hline
+\textbf{Thành phần} & \textbf{Yêu cầu đối với giải pháp} \\
+\hline
+Bộ giả lập IoT & Cấu hình được số trạm, chu kỳ, tỉ lệ lỗi; tái lập bằng hạt giống ngẫu nhiên \\
+\hline
+Kênh nhắn tin phía thiết bị & Giao thức nhẹ publish/subscribe cho IoT; hỗ trợ mức giao ít nhất một lần \\
+\hline
+Bộ chuyển tiếp & Bảo toàn khóa trạm; chỉ xác nhận sau khi lớp đệm đã ghi nhận (at-least-once) \\
+\hline
+Lớp đệm luồng (landing) & Lưu giữ theo thời gian cấu hình; đọc lại từ vị trí bất kỳ; chia phân đoạn theo khóa; chịu được tải kịch bản S2 \\
+\hline
+Lưu trữ đối tượng & Định dạng mở, chi phí thấp, chạy được trên một máy \\
+\hline
+Lớp bảng lakehouse & ACID, ghi streaming, compaction, schema evolution, ghi idempotent \\
+\hline
+Engine xử lý & Một engine cho streaming và batch; hỗ trợ watermark, điểm kiểm, ghi vào bảng lakehouse \\
+\hline
+Bộ điều phối & Lập lịch, quản lý phụ thuộc, thử lại, chạy bù \\
+\hline
+Truy vấn, dashboard, cảnh báo & SQL trực tiếp trên bảng lakehouse; bản đồ, chuỗi thời gian, cảnh báo theo ngưỡng \\
+\hline
+Kiểm tra chất lượng, giám sát & Quy tắc theo từng vùng; chỉ số độ trễ và lỗi; cảnh báo \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsection{Sơ đồ và các quyết định kiến trúc}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={rectangle, draw, rounded corners=3pt, minimum width=2.6cm, minimum height=1.1cm, align=center, font=\footnotesize},
+  bar/.style={rectangle, draw, rounded corners=3pt, minimum height=0.65cm, minimum width=12.2cm, align=center, font=\footnotesize, fill=gray!15},
+  arr/.style={-{Stealth[length=2.2mm]}, thick},
+  darr/.style={-{Stealth[length=2.2mm]}, thick, dashed}
+]
+\node[box] (sim) {Bộ giả lập\\5 trạm IoT};
+\node[box, right=0.6cm of sim] (mqtt) {Kênh nhắn tin\\phía thiết bị};
+\node[box, right=0.6cm of mqtt] (bridge) {Bộ chuyển\\tiếp};
+\node[box, right=0.6cm of bridge] (kafka) {Lớp đệm luồng\\(landing)};
+\node[draw, dashed, rounded corners=4pt, inner sep=7pt, fit=(sim)(mqtt)(bridge)(kafka), label={[font=\scriptsize]above:Vùng Ingestion và Landing}] (landing) {};
+\node[box, fill=orange!20, below=1.7cm of kafka] (br) {Raw\\(Bronze)};
+\node[box, fill=gray!25, left=0.6cm of br] (si) {Cleansed\\(Silver)};
+\node[box, fill=yellow!30, left=0.6cm of si] (go) {Curated\\(Gold)};
+\node[box, left=0.6cm of go] (sv) {Serving\\truy vấn, dashboard};
+\node[box, fill=red!10, below=0.9cm of si] (qr) {Quarantine\\lỗi và gói trễ};
+\node[box, fill=green!10, below=0.9cm of go] (rf) {Reference\\dimension};
+\draw[arr] (sim) -- (mqtt);
+\draw[arr] (mqtt) -- (bridge);
+\draw[arr] (bridge) -- (kafka);
+\draw[arr] (kafka) -- node[right, font=\scriptsize, align=left] {Xử lý\\luồng} (br);
+\draw[arr] (br) -- (si);
+\draw[arr] (si) -- (go);
+\draw[arr] (go) -- (sv);
+\draw[arr] (si) -- (qr);
+\draw[darr] (rf) -- (go);
+\node[bar, anchor=north east] (ops) at ($(br.south east)+(0,-2.7cm)$) {Vùng Ops: điều phối, nhật ký chạy, kiểm tra chất lượng, giám sát};
+\end{tikzpicture}
+\caption{Kiến trúc logic theo vùng (nét đứt: dữ liệu tham chiếu)}
+\label{fig:kien-truc}
+\end{figure}
+
+Ba quyết định kiến trúc chính được áp dụng, mỗi quyết định gắn với nguyên lý ở Chương~\ref{chap:co-so-ly-thuyet}. Thứ nhất, hệ thống chấp nhận at-least-once ở chặng thiết bị và chặng chuyển tiếp vì exactly-once chỉ có hiệu lực trong một chặng (mục~\ref{sec:mqtt-kafka-spark}), sau đó khử trùng lặp bằng khóa nghiệp vụ ở Cleansed. Thứ hai, lớp đệm luồng có thể phát lại đóng vai trò vùng landing logic; khi vượt thời hạn lưu giữ, Raw (Bronze) là nguồn thô duy nhất~\cite{databricks-medallion}. Thứ ba, mọi bước ghi đều được thiết kế idempotent để chạy lại không sinh bản ghi trùng (mục~\ref{sec:pipeline-thiet-ke}).
+
+%% ------------------------------------------------------------
+\section{Phân tích và thiết kế data pipeline}
+\label{sec:pipeline-thiet-ke}
+
+Phân tích luồng dữ liệu. Dữ liệu là luồng không có điểm kết thúc, từ khoảng 1 đến 100 bản ghi mỗi giây (Bảng~\ref{tab:kich-ban}). Các gói của một trạm có số thứ tự tăng dần nhưng có thể đến sai thứ tự, nên mọi tổng hợp phải dựa trên event time. Mỗi chặng truyền theo at-least-once nên một phép đo có thể xuất hiện nhiều lần; một số gói đến muộn hoặc thiếu nên kết quả phải ghi nhận mức đầy đủ. Nowcast của một giờ phụ thuộc 12 giờ trước, AQI ngày phụ thuộc 24 giờ, nên các cửa sổ phải xử lý theo thứ tự thời gian và tính lại một giờ kéo theo tính lại các kết quả phụ thuộc. Từ đó hệ thống tách thành sáu pipeline con; P1, P2 chạy liên tục (streaming), các pipeline còn lại chạy theo lịch hoặc theo yêu cầu (batch).
+
+\begin{table}[H]
+\centering
+\caption{Các pipeline con, khóa và cách ghi lại an toàn}
+\label{tab:pipeline-con}
+\small
+\begin{tabularx}{\textwidth}{|L{0.9cm}|L{2.4cm}|L{3.4cm}|Y|}
+\hline
+\textbf{Mã} & \textbf{Pipeline, chế độ} & \textbf{Đầu vào $\to$ đầu ra} & \textbf{Khóa và cách ghi lại an toàn} \\
+\hline
+P1 & Thu nhận; streaming, kích hoạt mỗi 10 s & Lớp đệm $\to$ Raw & Khóa (luồng, phân đoạn, vị trí); điểm kiểm và giao dịch theo lô \\
+\hline
+P2 & Làm sạch; streaming & Raw $\to$ Cleansed, Quarantine & Khóa (\texttt{station\_id}, \texttt{event\_time}); khử trùng trong khoảng watermark \\
+\hline
+P3 & Tổng hợp giờ; batch mỗi giờ, trễ 15 phút & Cleansed $\to$ \texttt{fact\_aq\_hourly} & Khóa (\texttt{hour\_key}, \texttt{station\_key}); ghi đè hoặc gộp theo khóa \\
+\hline
+P4 & Tổng hợp ngày; batch mỗi ngày & \texttt{fact\_aq\_hourly} $\to$ \texttt{fact\_aq\_daily} & Khóa (\texttt{date\_key}, \texttt{station\_key}); ghi đè hoặc gộp theo khóa \\
+\hline
+P5 & Bù và tái xử lý; batch theo yêu cầu & Quarantine, Raw hoặc lớp đệm $\to$ Cleansed, Curated & Tính lại theo khoảng thời gian từ đầu vào hiện hành rồi ghi đè \\
+\hline
+P6 & Bảo trì và kiểm tra; batch & Mọi bảng $\to$ compaction, đối soát, chỉ số & Không làm đổi ý nghĩa dữ liệu \\
+\hline
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  proc/.style={rectangle, draw, rounded corners=6pt, fill=blue!8, minimum width=2.3cm, minimum height=1.3cm, align=center, font=\scriptsize},
+  store/.style={rectangle, draw, fill=gray!15, minimum width=2.3cm, minimum height=1.0cm, align=center, font=\scriptsize},
+  arr/.style={-{Stealth[length=2mm]}, thick},
+  darr/.style={-{Stealth[length=2mm]}, thick, dashed}
+]
+\node[store] (buf) {Lớp đệm\\luồng};
+\node[proc, right=0.45cm of buf] (p1) {P1\\Thu nhận};
+\node[store, right=0.45cm of p1] (bz) {Raw};
+\node[proc, right=0.45cm of bz] (p2) {P2\\Làm sạch};
+\node[store, right=0.45cm of p2] (sv) {Cleansed};
+\node[proc, below=1.1cm of sv] (p3) {P3\\Tổng hợp giờ\\và AQI giờ};
+\node[store, left=0.45cm of p3] (gh) {Curated giờ};
+\node[proc, left=0.45cm of gh] (p4) {P4\\Tổng hợp ngày\\và AQI ngày};
+\node[store, left=0.45cm of p4] (gd) {Curated ngày};
+\node[proc, below=1.1cm of gh] (p5) {P5\\Bù và\\tái xử lý};
+\draw[arr] (buf) -- (p1);
+\draw[arr] (p1) -- (bz);
+\draw[arr] (bz) -- (p2);
+\draw[arr] (p2) -- (sv);
+\draw[arr] (sv) -- (p3);
+\draw[arr] (p3) -- (gh);
+\draw[arr] (gh) -- (p4);
+\draw[arr] (p4) -- (gd);
+\draw[darr] (sv.east) -- ++(0.55,0) |- (p5.east);
+\draw[darr] (p5.north) -- (gh.south);
+\end{tikzpicture}
+\caption{Luồng dữ liệu giữa các pipeline con (nét đứt: luồng bù và tái xử lý)}
+\label{fig:luong-du-lieu}
+\end{figure}
+
+Ngữ nghĩa giao nhận theo chặng. Không có bảo đảm exactly-once cho toàn chuỗi từ một cơ chế duy nhất; thiết kế chấp nhận at-least-once ở các chặng đầu và đạt kết quả đúng bằng khử trùng lặp và ghi idempotent (Bảng~\ref{tab:chang-giao-nhan}, \ref{tab:pipeline-con}). Chặng thiết bị $\to$ kênh và kênh $\to$ lớp đệm dùng mức giao ít nhất một lần; bộ chuyển tiếp chỉ xác nhận sau khi lớp đệm đã ghi nhận. Chặng lớp đệm $\to$ Raw dùng điểm kiểm và ghi theo giao dịch. Mỗi gói mang \col{packet_id} và \col{seq_no} để khử trùng lặp và phát hiện mất gói; chặng Cleansed $\to$ Curated tính lại theo khóa; người đọc luôn thấy một phiên bản nhất quán của bảng nhờ giao dịch.
+
+Hợp đồng dữ liệu và tiến hóa schema. Ranh giới nguồn $\to$ Raw chấp nhận nội dung chưa ép kiểu, nên đổi schema nguồn không làm mất dữ liệu; ranh giới Raw $\to$ Cleansed dùng schema khai báo tường minh (tên, kiểu, đơn vị, khả năng rỗng) và gói mang \col{schema_ver}; schema của Curated ổn định, đổi ý nghĩa hoặc đơn vị phải tăng phiên bản. Thêm một thông số mới là thay đổi tương thích (thêm cột có thể rỗng); trường lạ được giữ ở Raw và bỏ qua ở Cleansed kèm cảnh báo; đổi tên, đổi đơn vị hoặc xóa trường là không tương thích.
+
+\begin{table}[H]
+\centering
+\caption{Các sự cố chính và cách phục hồi}
+\label{tab:su-co}
+\small
+\begin{tabularx}{\textwidth}{|L{3.4cm}|Y|Y|}
+\hline
+\textbf{Sự cố} & \textbf{Phát hiện} & \textbf{Phục hồi} \\
+\hline
+Bộ chuyển tiếp dừng hoặc chạy lại & Độ trễ tiêu thụ tăng; đối soát gửi và nhận & Chạy lại; khử trùng ở Cleansed \\
+\hline
+Tác vụ streaming dừng giữa chừng & Giám sát tiến độ; độ trễ đầu cuối tăng & Khởi động lại từ điểm kiểm, không mất và không trùng \\
+\hline
+Gói đến muộn quá watermark & Bản ghi vào bảng \texttt{quarantine.\allowbreak telemetry\_\allowbreak late} & P5 nạp bản ghi trễ, tính lại cửa sổ, Nowcast, AQI ngày liên quan \\
+\hline
+Sai công thức hoặc ngưỡng AQI & Kiểm thử, so với ví dụ chuẩn & Sửa mã, ghi phiên bản mới, P5 tính lại từ Cleansed \\
+\hline
+Schema nguồn thay đổi hoặc trạm mất kết nối & Trường lạ, lỗi phân tích; không có gói mới quá ngưỡng & Cập nhật schema theo quy tắc tiến hóa, tái xử lý từ Raw; cờ đầy đủ và xử lý bù khi trạm gửi lại \\
+\hline
+\end{tabularx}
+\end{table}
+
+Chạy bù có ba mức: phát lại từ lớp đệm (khi lỗi trong thời hạn lưu giữ), xử lý lại từ Raw (khi vượt thời hạn hoặc đổi logic làm sạch), và tính lại Curated từ Cleansed (khi đổi công thức hoặc bảng ngưỡng). Khi chạy bù một khoảng thời gian, các cửa sổ giờ được xử lý theo thứ tự tăng dần để Nowcast dùng đúng dữ liệu các giờ trước, sau đó mới tính AQI ngày.
+
+Điều kiện kích hoạt. Các pipeline batch kiểm tra điều kiện sẵn sàng của dữ liệu thay vì chỉ chạy theo đồng hồ: P3 tính giờ $t$ chỉ khi watermark của luồng Cleansed đã vượt cuối giờ $t$ (lịch trễ 15 phút chỉ là thời điểm bắt đầu kiểm tra), và xử lý các giờ theo thứ tự thời gian; giờ trước bị thiếu không chặn việc tính mà theo quy tắc ít nhất 2 trong 3 giá trị gần nhất~\cite{tcmt1459}; P4 tính ngày $d$ khi đủ 24 cửa sổ giờ của ngày đó đã được P3 tính; P5 chạy sau P2 và trước P3, P4 của các cửa sổ bị ảnh hưởng.
+
+Độ trễ và truy vết. Ngân sách độ trễ đề xuất: trạm $\to$ lớp đệm $\le 5$ s; lớp đệm $\to$ Raw $\le 30$ s; Raw $\to$ Cleansed $\le 30$ s; Cleansed $\to$ Curated giờ $\le 20$ phút sau cuối giờ (gồm watermark 10 phút), khớp NFR2. Với chu kỳ kích hoạt 10 giây, mỗi lô chứa khoảng 10, 200 và 1.000 bản ghi ở S0, S1, S2 và có 8.640 lô mỗi ngày, tức tối thiểu khoảng 8.640 file nhỏ mỗi ngày cho mỗi bảng ghi liên tục nên P6 compaction hằng ngày. Truy vết: Raw và Cleansed giữ vị trí trong lớp đệm; mỗi dòng Curated giữ phiên bản chuẩn (\col{aqi_version}), thời điểm tính (\col{computed_at}) và mã lần chạy (\col{run_id}); mỗi lần chạy được ghi vào \texttt{ops.pipeline\_run\_log} (mã lần chạy, pipeline, khoảng dữ liệu, số bản ghi vào, ra, bị loại, trạng thái, thời gian, phiên bản mã và chuẩn).
+
+%% ------------------------------------------------------------
+\section{Thiết kế bộ giả lập IoT}
+\label{sec:gia-lap}
+
+Mỗi gói tin là một đối tượng JSON gửi từ trạm lên kênh nhắn tin; thời gian ghi theo ISO~8601 UTC; nồng độ tính bằng \ugm{} cùng đơn vị với bảng ngưỡng \vnaqi{}~\cite{tcmt1459}.
+
+\begin{table}[H]
+\centering
+\caption{Schema gói tin từ trạm}
+\label{tab:goi-tin}
+\small
+\begin{tabularx}{\textwidth}{|L{3.2cm}|L{2.2cm}|L{1.8cm}|Y|}
+\hline
+\textbf{Trường} & \textbf{Kiểu} & \textbf{Đơn vị} & \textbf{Mô tả} \\
+\hline
+\col{packet_id} & chuỗi (UUID) & - & Mã duy nhất của gói do trạm sinh \\
+\hline
+\col{station_id} & chuỗi & - & Mã trạm (ví dụ ST01) \\
+\hline
+\col{seq_no} & số nguyên & - & Số thứ tự gói tăng dần theo trạm \\
+\hline
+\col{schema_ver} & chuỗi & - & Phiên bản schema của gói \\
+\hline
+\col{event_time} & chuỗi ISO 8601 & UTC & Thời điểm cảm biến đo \\
+\hline
+\col{pm25}, \col{pm10} & số thực & \ugm & Bụi mịn \pmhai{} và \pmmuoi{} \\
+\hline
+\col{co}, \col{no2}, \col{so2}, \col{o3} & số thực & \ugm & Các khí CO, \noxd, \sox, \ozone \\
+\hline
+\col{temperature}, \col{humidity}, \col{pressure} & số thực & $^\circ$C, \%, hPa & Nhiệt độ, độ ẩm tương đối, áp suất \\
+\hline
+\col{wind_speed}, \col{wind_dir}, \col{rainfall} & số thực & m/s, độ, mm & Tốc độ, hướng gió, lượng mưa trong chu kỳ lấy mẫu \\
+\hline
+\end{tabularx}
+\end{table}
+
+Giá trị mỗi thông số tại trạm $s$ ở thời điểm $t$ được sinh theo mô hình
+\begin{equation}
+  x_s(t) = \max\bigl(0,\; \mu_s \cdot f_{\mathrm{ngày}}(t) \cdot f_{\mathrm{mùa}}(t) + \varepsilon_s(t)\bigr),
+  \qquad
+  \varepsilon_s(t) = \varphi\,\varepsilon_s(t-\Delta t) + \sigma\,\eta_t,
+  \label{eq:sinh-du-lieu}
+\end{equation}
+với $\mu_s$ là mức nền của trạm (khác biệt giữa các quận), $f_{\mathrm{ngày}}$ là hệ số theo giờ (đỉnh vào giờ cao điểm), $f_{\mathrm{mùa}}$ là hệ số theo mùa, $\varepsilon_s$ là nhiễu tự tương quan bậc một và $\eta_t$ là nhiễu trắng chuẩn. Để tính chất thống kê của nhiễu không phụ thuộc chu kỳ gửi, chọn $\varphi=e^{-\Delta t/\tau}$ và độ lệch chuẩn theo bước $\sigma\sqrt{1-\varphi^2}$. \pmmuoi{} không nhỏ hơn \pmhai{}; nhiệt độ có chu kỳ theo ngày và mùa; độ ẩm đổi ngược chiều nhiệt độ. Hạt giống ngẫu nhiên được cố định để thực nghiệm tái lập. Các hệ số là giả định để dữ liệu có quy luật, không phải số liệu đo thật.
+
+Bộ giả lập chủ động chèn các lỗi mà pipeline phải chịu được (Bảng~\ref{tab:loi}); bộ sinh lỗi tách riêng bộ sinh tín hiệu nên bật hoặc tắt lỗi không làm đổi dữ liệu gốc. Một nhật ký đối chứng ghi mã gói và số gói đã gửi của từng trạm để đối soát với Raw.
+
+\begin{table}[H]
+\centering
+\caption{Các loại lỗi được chèn (giá trị mặc định đề xuất, cấu hình được)}
+\label{tab:loi}
+\small
+\begin{tabularx}{\textwidth}{|L{3.0cm}|Y|Y|L{2.4cm}|}
+\hline
+\textbf{Lỗi} & \textbf{Cách chèn} & \textbf{Mục đích kiểm tra} & \textbf{Tham số} \\
+\hline
+Giá trị thiếu & Đặt 1 đến 3 trường về \texttt{null} & Đếm mẫu hợp lệ, cờ đầy đủ & 1\% mỗi gói \\
+\hline
+Ngoại lệ (spike) & Nhân một chất ô nhiễm với hệ số lớn & Quy tắc ngoại lệ (Q7) & 0,5\% mỗi gói \\
+\hline
+Giá trị kẹt & Giữ nguyên một trường trong một khoảng thời gian & Quy tắc giá trị kẹt (Q8) & 2 lần mỗi trạm mỗi ngày \\
+\hline
+Ngoài miền vật lý & Nồng độ âm, độ ẩm lớn hơn 100 & Quy tắc miền giá trị (Q5) & 0,2\% mỗi gói \\
+\hline
+Đồng hồ lệch & Sai lệch \texttt{event\_time} 10 đến 60 phút & Quy tắc dấu thời gian (Q4) & 0,1\% mỗi gói \\
+\hline
+Gói trùng & Gửi lại cùng \col{packet_id} & Khử trùng lặp & 2\% mỗi gói \\
+\hline
+Gói đến trễ & Giữ \texttt{event\_time}, gửi sau một độ trễ (một phần vượt watermark) & Watermark, sai thứ tự & 3\% mỗi gói \\
+\hline
+Mất kết nối & Ngừng gửi rồi gửi bù theo thứ tự & Giám sát trạm, xử lý bù & 0,3 lần mỗi trạm mỗi ngày \\
+\hline
+\end{tabularx}
+\end{table}
+
+%% ------------------------------------------------------------
+\section{Thiết kế vùng Landing và vùng Raw (Bronze)}
+\label{sec:raw}
+
+Mỗi trạm gửi gói tin vào một kênh phân cấp theo quận và trạm, dạng \texttt{aq/<mã quận>/<mã trạm>/telemetry}, mức giao ít nhất một lần. Bộ chuyển tiếp ghi vào một luồng chung của lớp đệm (ví dụ \texttt{aq.telemetry.raw}) với khóa thông điệp là mã trạm để giữ thứ tự theo trạm; số phân đoạn ban đầu bằng số trạm; thời hạn lưu giữ mặc định đề xuất 7 ngày. Bộ chuyển tiếp hoạt động at-least-once nên có thể ghi trùng khi chạy lại, việc khử trùng lặp thuộc vùng Cleansed.
+
+Raw giữ nguyên dữ liệu thô, chỉ thêm metadata nhận, nội dung gói lưu dạng chuỗi~\cite{databricks-medallion}. P1 đọc lớp đệm và ghi vào bảng ở chế độ nối thêm, chu kỳ kích hoạt mặc định 10 giây, tiến độ ghi bằng điểm kiểm và mỗi lô ghi theo giao dịch để chạy lại không sinh bản ghi trùng; tính đúng của cách ghi này được kiểm chứng khi triển khai. Phương án cơ sở phân vùng theo \col{ingest_date}; phương án phân vùng theo ngày và trạm được so sánh ở Chương~\ref{chap:trien-khai}. Việc đối soát so sánh, theo trạm và khoảng thời gian, số \col{packet_id} khác nhau trong nhật ký của bộ giả lập với số \col{packet_id} khác nhau ở Raw; hai số phải bằng nhau.
+
+\begin{table}[H]
+\centering
+\caption{Bảng \texttt{raw.telemetry}}
+\label{tab:bronze}
+\small
+\begin{tabularx}{\textwidth}{|L{3.6cm}|L{2.6cm}|Y|}
+\hline
+\textbf{Cột} & \textbf{Kiểu} & \textbf{Mô tả} \\
+\hline
+\col{payload_raw} & chuỗi & Nội dung gói tin nguyên văn \\
+\hline
+\col{source_stream}, \col{source_partition}, \col{source_offset} & chuỗi, số nguyên, số nguyên dài & Vị trí trong lớp đệm (khóa tự nhiên của bản ghi) \\
+\hline
+\col{source_key}, \col{source_timestamp} & chuỗi, thời điểm & Khóa thông điệp (mã trạm) và thời điểm lớp đệm ghi nhận \\
+\hline
+\col{ingest_time}, \col{ingest_date} & thời điểm UTC, ngày & Thời điểm nhận; cột phân vùng \\
+\hline
+\end{tabularx}
+\end{table}
+
+%% ------------------------------------------------------------
+\section{Thiết kế vùng Cleansed (Silver) và vùng Quarantine}
+\label{sec:cleansed}
+
+P2 đọc Raw, phân tích JSON theo schema khai báo, chuẩn hóa kiểu và múi giờ (UTC), áp dụng quy tắc chất lượng, khử trùng lặp và ghi vào \texttt{cleansed.telemetry}: các cột \col{packet_id}, \col{station_id}, \col{seq_no}, \col{event_time}, \col{ingest_time}, các thông số đo (giá trị không hợp lệ đặt \texttt{null}), \col{quality_flag} (\texttt{OK}, \texttt{SUSPECT}, \texttt{INVALID\_PARTIAL}), \col{rules_failed}, vết \col{source_partition}, \col{source_offset} và \col{processed_time}. Khóa nghiệp vụ của phép đo là (\col{station_id}, \col{event_time}); gói trùng bị loại theo khóa, giữ bản ghi đến trước. Để giới hạn trạng thái của luồng, khử trùng lặp chỉ trong khoảng watermark (mặc định đề xuất 10 phút, lớn hơn độ trễ của phần lớn gói trễ do bộ giả lập tạo ra); gói đến muộn hơn được ghi vào \texttt{quarantine.\allowbreak telemetry\_\allowbreak late} và P5 nạp lại, tính lại các cửa sổ giờ bị ảnh hưởng~\cite{akidau2015}. Bản ghi không đạt Q1 đến Q3 được ghi vào \texttt{quarantine.\allowbreak telemetry\_\allowbreak rejected} kèm vị trí trong lớp đệm, nội dung thô, mã quy tắc, lý do và thời điểm phát hiện.
+
+\begin{table}[H]
+\centering
+\caption{Quy tắc chất lượng ở vùng Cleansed}
+\label{tab:quy-tac-silver}
+\small
+\begin{tabularx}{\textwidth}{|L{1.1cm}|Y|Y|}
+\hline
+\textbf{Mã} & \textbf{Quy tắc} & \textbf{Xử lý} \\
+\hline
+Q1 & Nội dung không phân tích được theo schema & Quarantine, \texttt{PARSE\_ERROR} \\
+\hline
+Q2 & Thiếu trường bắt buộc (\col{packet_id}, \col{station_id}, \col{event_time}) & Quarantine, \texttt{MISSING\_KEY} \\
+\hline
+Q3 & \col{station_id} không có trong \texttt{ref.\allowbreak dim\_\allowbreak station} & Quarantine, \texttt{UNKNOWN\_STATION} \\
+\hline
+Q4 & \col{event_time} lệch khỏi \col{ingest_time} quá dung sai & Giữ bản ghi, cờ \texttt{SUSPECT} \\
+\hline
+Q5 & Giá trị ngoài miền vật lý (độ ẩm ngoài $[0;100]$, nồng độ âm) & Trường về \texttt{null}, cờ \texttt{INVALID\_PARTIAL} \\
+\hline
+Q6 & Giá trị thiếu (\texttt{null}) & Giữ \texttt{null}, không tính vào số mẫu hợp lệ \\
+\hline
+Q7 & Biến thiên giữa hai mẫu liên tiếp vượt ngưỡng (spike) & Cờ \texttt{SUSPECT}; không dùng để tính AQI \\
+\hline
+Q8 & Giá trị không đổi trong $N$ mẫu liên tiếp (kẹt) & Cờ \texttt{SUSPECT}; không dùng để tính AQI \\
+\hline
+\end{tabularx}
+\\[2pt]
+{\footnotesize Các ngưỡng cụ thể (miền giá trị, ngưỡng biến thiên, $N$, dung sai thời gian) lấy theo thông số cảm biến giả lập và khai báo trong cấu hình.}
+\end{table}
+
+Việc loại giá trị không hợp lệ trước khi tính AQI đáp ứng yêu cầu của \vnaqi{} rằng dữ liệu đầu vào đã loại giá trị sai lệch và qua kiểm soát chất lượng~\cite{tcmt1459}.
+
+%% ------------------------------------------------------------
+\section{Thiết kế vùng Curated (Gold) và vùng Reference theo mô hình chiều}
+\label{sec:curated}
+
+Vùng Curated được thiết kế theo bốn quyết định của Kimball~\cite{kimball2013}.
+
+Quy trình nghiệp vụ là quan trắc chất lượng không khí và thời tiết tại các trạm, ở hai mức tổng hợp mà \vnaqi{} yêu cầu: theo giờ (trung bình 1 giờ, Nowcast, AQI giờ) và theo ngày (trung bình 24 giờ, giá trị lớn nhất theo giờ, trung bình 8 giờ, AQI ngày).
+
+Grain. Quy ước nhãn giờ: giá trị trung bình 1 giờ được gán nhãn theo thời điểm kết thúc cửa sổ theo giờ địa phương (UTC+7), nên giá trị nhãn 01:00 là trung bình của 00:00 đến 01:00. Quy ước này phù hợp ví dụ của văn bản hướng dẫn (mỗi ngày có 24 giá trị trung bình 8 giờ nhãn từ 1:00 đến 0:00)~\cite{tcmt1459} và cho phép ngày gồm các giá trị nhãn 01:00 đến 00:00 hôm sau, tương ứng 00:00 - 24:00 của ngày dương lịch; văn bản không định nghĩa tường minh nhãn giờ nên đây là quyết định thiết kế cần xác nhận. Vì Việt Nam lệch UTC một số nguyên giờ và không dùng giờ mùa hè, cửa sổ giờ trùng nhau ở UTC và giờ địa phương, còn ranh giới ngày thì khác nên tổng hợp theo ngày tính theo giờ địa phương. Hai grain: \col{fact_aq_hourly} là một trạm trong một cửa sổ giờ; \col{fact_aq_daily} là một trạm trong một ngày. Khi một quận có nhiều trạm, tổng hợp theo quận làm trên nồng độ rồi mới tính AQI, không lấy trung bình AQI của các trạm vì AQI không cộng được.
+
+Dimension. Các dimension đặt ở vùng Reference vì dùng chung: vùng Cleansed dùng \col{dim_station} để kiểm tra mã trạm (Q3), vùng Curated dùng chúng để tạo và truy vấn fact.
+
+\begin{table}[H]
+\centering
+\caption{Các bảng dimension (vùng Reference)}
+\label{tab:dim}
+\small
+\begin{tabularx}{\textwidth}{|L{3.6cm}|Y|}
+\hline
+\textbf{Dimension} & \textbf{Thuộc tính chính} \\
+\hline
+\col{dim_station} & \col{station_key}, \col{station_id}, tên, \col{district_key}, vĩ độ, kinh độ, loại cảm biến, \col{valid_from}, \col{valid_to}, \col{is_current} (slowly changing dimension loại 2) \\
+\hline
+\col{dim_district} & \col{district_key}, mã quận, tên quận \\
+\hline
+\col{dim_time}, \col{dim_date} & Nhãn giờ kết thúc theo giờ địa phương; ngày, thứ, tháng, mùa, cờ giờ cao điểm, cờ cuối tuần \\
+\hline
+\col{dim_aqi_breakpoint} & Mã chuẩn và phiên bản (ví dụ \vnaqi{} 2019), thông số, loại trung bình (1, 8, 24 giờ), mức $i$, $I_i$, $BP_i$, ngày hiệu lực (nội dung: Bảng~\ref{tab:vn-bp}) \\
+\hline
+\end{tabularx}
+\end{table}
+
+Fact. \col{fact_aq_hourly} gồm: khóa (\col{hour_key}, \col{station_key}, \col{aqi_standard_key}); \col{window_start}, \col{window_end}; \col{expected_count} ($3600/\Delta t$), \col{sample_count}; với từng thông số ô nhiễm số mẫu hợp lệ \col{n_x}, trung bình giờ \col{avg_x}, AQI thông số \col{aqi_x}; \col{nowcast_pm25}, \col{nowcast_pm10}; \col{aqi_hour}, \col{dominant_pollutant}; tổng hợp thời tiết (trung bình, lớn nhất, tổng mưa, hướng gió trung bình vector); \col{completeness_flag}, \col{aqi_status}; \col{aqi_version}, \col{computed_at}, \col{run_id}. \col{fact_aq_daily} gồm: khóa (\col{date_key}, \col{station_key}); số giờ hợp lệ từng thông số; trung bình 24 giờ của bụi; trung bình 1 giờ lớn nhất của \sox, CO, \noxd, \ozone; trung bình 8 giờ lớn nhất của \ozone; AQI thông số theo ngày, \col{aqi_day}, \col{dominant_pollutant}; cờ đầy đủ và thông tin truy vết.
+
+Quy tắc tính và dữ liệu thiếu. AQI tính theo Quyết định 1459/QĐ-TCMT như mục~\ref{sec:aqi}, làm tròn nửa lên (half-up) bằng phép làm tròn cài đặt tường minh. Văn bản không quy định số mẫu tối thiểu cho trung bình giờ hay ngày (chỉ có quy tắc cho Nowcast) nên thiết kế quy ước các tham số mặc định đề xuất sau, khai báo trong cấu hình, cần biện luận (ví dụ bằng thực nghiệm độ nhạy): trung bình giờ của thông số $x$ hợp lệ khi \col{n_x} $\ge 0{,}75\cdot$\col{expected_count}; trung bình 8 giờ hợp lệ khi có ít nhất 6 trong 8 giá trị giờ hợp lệ; trung bình 24 giờ và giá trị lớn nhất trong ngày hợp lệ khi có ít nhất 18 trong 24 giờ hợp lệ. Bên cạnh đó, AQI chỉ tính khi có ít nhất một trong hai thông số bụi hợp lệ~\cite{tcmt1459}; nếu không, \col{aqi_status} ghi lý do và AQI để trống, còn \col{completeness_flag} nhận một trong các giá trị \texttt{COMPLETE}, \texttt{PARTIAL} hoặc \texttt{INSUFFICIENT}.
+Các ví dụ mẫu của văn bản dùng làm phép thử đơn vị; ở ví dụ AQI giờ, công thức áp vào số liệu cho AQI của \noxd{} là 59,35 (làm tròn 59) trong khi văn bản ghi 60, các giá trị mẫu còn lại khớp; công thức và bảng ngưỡng được dùng làm chuẩn và chênh lệch được ghi nhận trong báo cáo kiểm thử.
+
+P3 ghi đè hoặc gộp theo khóa (\col{hour_key}, \col{station_key}) nên chạy lại cho cùng kết quả; Nowcast của giờ $t$ đọc 12 giá trị giờ gần nhất từ chính bảng fact; P4 tính ngày sau khi ngày kết thúc cộng thêm khoảng chờ; khi P5 nạp dữ liệu đến muộn, các cửa sổ giờ, Nowcast và AQI ngày liên quan được tính lại theo thứ tự phụ thuộc.
+
+%% ------------------------------------------------------------
+\section{Thiết kế phục vụ, điều phối, chất lượng và giám sát}
+\label{sec:van-hanh}
+
+Phục vụ. Lớp phục vụ truy vấn trực tiếp các bảng lakehouse, với các view: AQI hiện tại của từng trạm kèm mức đánh giá, xu hướng AQI giờ và ngày, so sánh trạm (kèm thông số chính), và chất lượng dữ liệu (mức đầy đủ, số bản ghi lỗi). Dashboard gồm bản đồ 5 quận tô màu theo mức \vnaqi{} (bảng màu của Quyết định 1459/QĐ-TCMT~\cite{tcmt1459}), biểu đồ diễn biến AQI, bảng so sánh trạm, biểu đồ thời tiết đối chiếu với AQI và trạng thái trạm. Cảnh báo theo ba nhóm: AQI giờ đạt hoặc vượt mức Kém (từ 101), trạm không gửi dữ liệu quá 5 phút, và độ trễ đầu cuối hoặc độ trễ tiêu thụ vượt ngưỡng.
+
+Điều phối, chất lượng và giám sát. Các tác vụ streaming (P1, P2) chạy liên tục; bộ điều phối quản lý các tác vụ batch và kiểm tra (Bảng~\ref{tab:dag}). Quy tắc kiểm tra khai báo theo vùng: ở Raw là đối soát số gói và khả năng phân tích nội dung; ở Cleansed là Q1 đến Q8; ở Curated là mức đầy đủ của giờ và ngày, tính nhất quán của AQI (AQI giờ bằng giá trị lớn nhất của AQI thông số) và tính duy nhất của khóa; kết quả ghi vào \texttt{ops.dq\_results}. Chỉ số giám sát gồm độ trễ đầu cuối (phân vị), độ trễ tiêu thụ ở lớp đệm, thông lượng từng vùng, số bản ghi lỗi theo mã quy tắc, số trạm mất kết nối, mức đầy đủ theo trạm và giờ, và số file cùng kích thước file của mỗi bảng.
+
+\begin{table}[H]
+\centering
+\caption{Các tác vụ điều phối}
+\label{tab:dag}
+\small
+\begin{tabularx}{\textwidth}{|L{4.7cm}|L{2.5cm}|Y|}
+\hline
+\textbf{Tác vụ} & \textbf{Lịch} & \textbf{Nhiệm vụ} \\
+\hline
+\col{dq_raw_reconcile} & Mỗi giờ & Đối soát số gói gửi và nhận ở Raw \\
+\hline
+\col{cleansed_validate_batch} & Mỗi giờ & Chạy quy tắc Q7, Q8 trên cửa sổ vừa kết thúc \\
+\hline
+\col{curated_hourly} & Mỗi giờ, trễ 15 phút & Tính \col{fact_aq_hourly} cho giờ vừa kết thúc \\
+\hline
+\col{curated_daily} & Mỗi ngày & Tính \col{fact_aq_daily} cho ngày vừa kết thúc \\
+\hline
+\col{late_reprocess} & Mỗi ngày & Nạp dữ liệu đến muộn, tính lại cửa sổ bị ảnh hưởng \\
+\hline
+\col{table_maintenance} & Mỗi ngày & Compaction các bảng và dọn file cũ \\
+\hline
+\end{tabularx}
+\end{table}
+
+%% ------------------------------------------------------------
+\section{Tổng kết chương}
+
+Chương này phát biểu bài toán theo dõi chất lượng không khí và thời tiết từ 5 trạm IoT giả lập, phân tích yêu cầu và khối lượng dữ liệu, rồi thiết kế hệ thống ở mức logic theo kiến trúc theo vùng lấy Medallion làm trục tinh chế, kết hợp mô hình chiều Kimball: các vùng và thành phần, thiết kế data pipeline (pipeline con, ngữ nghĩa giao nhận theo chặng, idempotency, hợp đồng dữ liệu, phục hồi và chạy bù, điều kiện kích hoạt, độ trễ, truy vết), bộ giả lập, các vùng Raw, Cleansed, Quarantine, Curated, Reference, cùng phục vụ, điều phối và giám sát. Chương~\ref{chap:trien-khai} lựa chọn giải pháp kỹ thuật cho từng thành phần và triển khai hệ thống; Chương~4 trình bày kiểm thử và đánh giá.

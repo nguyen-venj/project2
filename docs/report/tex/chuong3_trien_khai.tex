@@ -1,0 +1,192 @@
+%% ============================================================
+%% CHƯƠNG 3. TRIỂN KHAI
+%% Biên dịch bằng XeLaTeX hoặc LuaLaTeX. Gói cần có: amsmath, float, tabularx, array.
+%% Bảng và hình dùng vị trí [H]; bảng có đường kẻ đủ hàng và cột.
+%% ============================================================
+
+\providecommand{\vnaqi}{VN\_AQI}
+\providecommand{\pmhai}{PM\ensuremath{_{2.5}}}
+\providecommand{\pmmuoi}{PM\ensuremath{_{10}}}
+\providecommand{\noxd}{NO\ensuremath{_2}}
+\providecommand{\sox}{SO\ensuremath{_2}}
+\providecommand{\ozone}{O\ensuremath{_3}}
+\providecommand{\ugm}{\ensuremath{\mu}g/m\ensuremath{^3}}
+\providecommand{\col}[1]{\texttt{\detokenize{#1}}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\emergencystretch=3em
+
+\chapter{Triển khai}
+\label{chap:trien-khai}
+
+Chương này trình bày việc lựa chọn giải pháp kỹ thuật cho từng thành phần đã xác định ở Chương~\ref{chap:phan-tich-thiet-ke} và triển khai hệ thống: môi trường chạy bằng container, bộ giả lập IoT, luồng thu nhận từ MQTT sang Kafka, các vùng dữ liệu Raw, Cleansed, Quarantine, Curated, Reference, lớp phục vụ, điều phối và kiểm tra chất lượng dữ liệu. Phần kiểm thử và đánh giá hiệu năng, khả năng mở rộng được trình bày ở Chương~4.
+
+%% ------------------------------------------------------------
+\section{Lựa chọn giải pháp kỹ thuật}
+\label{sec:chon-giai-phap}
+
+Giải pháp được chọn theo các yêu cầu ở Bảng~\ref{tab:thanh-phan}: mã nguồn mở, chạy được trên một máy bằng container, hỗ trợ cả streaming và batch, hỗ trợ giao dịch và schema evolution, có khả năng phát lại dữ liệu và có tài liệu rõ ràng. Hai lựa chọn nền đã được chốt từ đầu là chuỗi thu nhận MQTT chuyển sang Kafka và Delta Lake làm định dạng bảng lakehouse.
+
+\begin{table}[H]
+\centering
+\caption{Giải pháp kỹ thuật cho từng thành phần}
+\label{tab:giai-phap}
+\small
+\begin{tabularx}{\textwidth}{|L{3.0cm}|L{4.0cm}|Y|}
+\hline
+\textbf{Thành phần} & \textbf{Giải pháp} & \textbf{Lý do chính} \\
+\hline
+Bộ giả lập IoT & Chương trình Python (PyYAML, paho-mqtt) & Dễ cấu hình tham số; tái lập bằng hạt giống ngẫu nhiên \\
+\hline
+Kênh nhắn tin phía thiết bị & MQTT, broker Eclipse Mosquitto 2 & Giao thức nhẹ publish/subscribe cho thiết bị IoT~\cite{mqtt5}; hỗ trợ phiên bền vững cho QoS 1 \\
+\hline
+Bộ chuyển tiếp & Dịch vụ Python (paho-mqtt, confluent-kafka) & Kiểm soát được khóa trạm và thời điểm xác nhận; cách ghép MQTT với Kafka đã được trình bày cho dữ liệu IoT~\cite{miletic2023} \\
+\hline
+Lớp đệm luồng (landing) & Apache Kafka 4.3 (KRaft, một node) & Log phân tán lưu giữ theo thời gian, đọc lại từ offset; không cần ZooKeeper \\
+\hline
+Lưu trữ đối tượng & SILO (bản fork cộng đồng của MinIO), API tương thích S3 & Tự triển khai bằng container; thay cho MinIO (mục~\ref{sec:silo}) \\
+\hline
+Lớp bảng lakehouse & Delta Lake 4.0.1 & ACID qua nhật ký giao dịch, ghi streaming, compaction, schema evolution~\cite{armbrust2020}; tích hợp với Spark \\
+\hline
+Engine xử lý & Apache Spark 4.0.1 (PySpark, chế độ local) & Một engine cho cả streaming và batch trên cùng bảng \\
+\hline
+Bộ điều phối & Apache Airflow & Lập lịch, quản lý phụ thuộc, thử lại, chạy bù \\
+\hline
+Truy vấn, dashboard & Trino và Grafana & SQL trực tiếp trên bảng Delta; trực quan hóa chuỗi thời gian, bản đồ và cảnh báo \\
+\hline
+Môi trường triển khai & Docker Compose trên Windows (Docker Desktop) & Tái lập môi trường từ mã nguồn trên một máy \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsection{Thay MinIO bằng SILO}
+\label{sec:silo}
+
+Kế hoạch ban đầu dùng MinIO làm kho S3. Khi dựng môi trường, hình ảnh Docker cộng đồng của MinIO không còn được phát hành: repo đã chuyển sang lưu trữ và hình ảnh \texttt{minio/minio} bị gỡ khỏi Docker Hub vào tháng 9/2026~\cite{minio-status}. Đề tài dùng SILO, một bản fork cộng đồng của dự án Pigsty giữ nguyên giao diện S3 và các biến cấu hình \texttt{MINIO\_ROOT\_USER}, \texttt{MINIO\_ROOT\_PASSWORD}~\cite{silo-docs}; các tham số kết nối của Spark (S3A) không phải đổi. Đây là phần mềm do cộng đồng duy trì (giấy phép AGPLv3) nên rủi ro bảo trì cao hơn; các phương án tương đương gồm RustFS, SeaweedFS và Garage.
+
+\subsection{Cặp phiên bản Spark, Delta Lake và Hadoop}
+
+Theo tài liệu phát hành của Delta Lake, nhánh 4.0 đi cùng Spark 4.0~\cite{delta-releases}, và Spark 4.0 dùng Hadoop 3.4.1 nên thư viện S3A dùng \texttt{hadoop-aws} 3.4.1. Do đó môi trường cố định cặp PySpark 4.0.1, delta-spark 4.0.1 và hadoop-aws 3.4.1 (cần Java 17). Đã có các bản mới hơn của Delta Lake, nhưng khi nâng cấp phải đổi cả cặp phiên bản, nếu không sẽ gặp lỗi lớp hoặc lỗi giao thức khi chạy.
+
+%% ------------------------------------------------------------
+\section{Triển khai môi trường bằng Docker Compose}
+\label{sec:moi-truong}
+
+Toàn bộ hệ thống chạy từ một file \texttt{docker-compose.yml} ở thư mục gốc của dự án; tên dự án cố định (\texttt{lakehouse-aq}) nên các volume dữ liệu được giữ khi chuyển thư mục.
+
+\begin{table}[H]
+\centering
+\caption{Các dịch vụ của môi trường}
+\label{tab:dich-vu}
+\small
+\begin{tabularx}{\textwidth}{|L{2.0cm}|L{4.0cm}|L{1.8cm}|Y|}
+\hline
+\textbf{Dịch vụ} & \textbf{Image} & \textbf{Cổng} & \textbf{Vai trò} \\
+\hline
+\texttt{silo} & \texttt{pgsty/silo} (bản 2026-10-26) & 9000, 9001 & Kho S3 (API và giao diện quản trị); dữ liệu trong volume \\
+\hline
+\texttt{s3-init} & \texttt{amazon/aws-cli} & - & Chạy một lần: chờ kho S3 sẵn sàng rồi tạo bucket \texttt{lakehouse} \\
+\hline
+\texttt{mosquitto} & \texttt{eclipse-\allowbreak mosquitto:2} & 1883 & Broker MQTT, bật lưu bền vững phiên \\
+\hline
+\texttt{kafka} & \texttt{apache/\allowbreak kafka:4.3.0} & 9092, 29092 & Kafka KRaft một node (nội bộ và host), kèm kiểm tra sức khỏe \\
+\hline
+\texttt{kafka-init} & cùng image Kafka & - & Chạy một lần: tạo topic \texttt{aq.telemetry.raw} \\
+\hline
+\texttt{spark} & dựng từ Dockerfile (Python 3.11, Java 17, PySpark và Delta 4.0.1) & 4040 & Chạy các script kiểm tra và các job Spark \\
+\hline
+\texttt{bridge} & dựng từ Dockerfile nhẹ (Python) & - & Bridge MQTT sang Kafka, chạy liên tục \\
+\hline
+\texttt{simulator} & cùng image với \texttt{bridge} & - & Bộ giả lập, chạy theo yêu cầu (profile \texttt{sim}) \\
+\hline
+\texttt{bronze} & cùng image với \texttt{spark} & 4041 & Pipeline P1 ghi luồng Kafka vào bảng Delta \texttt{raw.telemetry}, chạy liên tục \\
+\hline
+\end{tabularx}
+\end{table}
+
+Các cấu hình đáng chú ý: (1)~Kafka có hai listener: một cho các container (\texttt{kafka:9092}) và một cho máy chủ (\texttt{localhost:29092}), nên client trong mạng Docker và ngoài máy chủ cùng kết nối được. (2)~Tạo topic tự động tắt; \texttt{kafka-init} tạo topic \texttt{aq.telemetry.raw} đúng thiết kế (5 phân đoạn bằng số trạm, lưu giữ 7 ngày, một bản sao vì chỉ có một broker). (3)~Mosquitto giữ phiên bền vững cho bridge và nâng giới hạn hàng đợi (200.000 thông điệp) để không mất gói khi bridge tạm dừng. (4)~Spark truy cập S3 qua S3A với endpoint của SILO, \texttt{path.style.access} bật và SSL tắt (mạng nội bộ); JAR của Spark (Delta, Kafka, hadoop-aws) được tải lần chạy đầu và lưu trong volume để các lần sau không tải lại. (5)~Thứ tự khởi động được đảm bảo bằng điều kiện phụ thuộc: Spark và bridge chỉ chạy sau khi bucket và topic đã được tạo, Kafka sẵn sàng. (6)~Thông tin đăng nhập S3 và tên image nằm trong file \texttt{.env}, không đưa lên hệ quản lý phiên bản.
+
+Các vấn đề gặp phải khi dựng môi trường: lỗi không kết nối được Docker API do Docker Desktop chưa chạy, xử lý bằng cách khởi động Docker Desktop (và cập nhật WSL khi cần). Lỗi invalid login của giao diện SILO do container vẫn giữ thông tin đăng nhập cũ sau khi sửa \texttt{.env}, xử lý bằng cách tạo lại các container dùng thông tin này (\texttt{docker compose up -d --force-recreate}) mà không xóa volume dữ liệu.
+
+%% ------------------------------------------------------------
+\section{Triển khai bộ giả lập IoT và luồng thu nhận}
+\label{sec:gia-lap-trien-khai}
+
+\subsection{Bộ giả lập}
+
+Bộ giả lập là gói Python gồm các mô-đun: cấu hình (đọc YAML, ghi đè bằng tham số dòng lệnh), mô hình sinh tín hiệu, bộ chèn lỗi, lớp gửi (MQTT, in ra màn hình, danh sách trong bộ nhớ khi kiểm thử) và vòng lặp mô phỏng. Bám theo thiết kế ở mục~\ref{sec:gia-lap}, bộ sinh ngẫu nhiên của tín hiệu, mã gói và lỗi đều được khởi tạo từ hạt giống và mã trạm nên cùng hạt giống luôn cho cùng dữ liệu và không phụ thuộc thứ tự trạm; bộ sinh lỗi tách riêng để việc bật hoặc tắt lỗi không làm thay đổi tín hiệu gốc. Để giữ tính chất thống kê không phụ thuộc tần suất, nhiễu cập nhật theo công thức $\varphi=e^{-\Delta t/\tau}$ giúp độ lệch chuẩn không đổi khi đổi chu kỳ gửi từ 5 giây xuống 0,5 giây, còn các lỗi kẹt và mất kết nối được tính theo số lần mỗi ngày thay vì theo từng gói.
+
+Ngoài ra, bộ giả lập hỗ trợ nén thời gian qua tham số \texttt{--speedup} (chạy nhanh hơn thời gian thực hoặc nhanh nhất có thể với giá trị 0) cùng \texttt{--start-time} để chọn ngày hay mùa mô phỏng, giúp sinh dữ liệu nhiều ngày trong thời gian ngắn. Khi số trạm yêu cầu vượt quá danh sách khai báo, hệ thống tự sinh thêm trạm từ mã ST06 trở đi (mượn quận của các trạm đã có) để chạy các kịch bản S1, S2 mà không sửa mã nguồn. Trong quá trình chạy, mỗi lần truyền đều được ghi thành một dòng JSON vào nhật ký đối chứng (gồm mã gói, trạm, \col{seq_no}, \col{event_time}, thời điểm gửi, loại lỗi) và tổng hợp ở cuối phiên (số gói khác nhau, số lần gửi, số gói theo từng loại lỗi, độ chậm tối đa \texttt{max\_lag\_s}); khi kết thúc, các gói còn chờ trong hàng đợi gửi trễ hoặc gửi bù được đẩy nốt để bảo đảm nhật ký đầy đủ.
+
+\subsection{Bridge MQTT sang Kafka}
+
+Bridge đăng ký kênh \texttt{aq/+/+/telemetry} với QoS 1 và ghi từng thông điệp vào Kafka, lấy mã trạm từ tên kênh làm khóa (kèm tiêu đề \texttt{mqtt\_topic} để truy vết). Để đạt at-least-once, bridge dùng phiên MQTT bền vững (định danh client cố định, \texttt{clean\_session} tắt) và xác nhận thủ công (\texttt{manual\_ack}): gói chỉ được xác nhận với broker sau khi Kafka báo đã ghi nhận. Nếu bridge dừng giữa chừng, broker gửi lại các gói chưa xác nhận khi bridge kết nối lại; việc này có thể sinh trùng ở Kafka, và khử trùng lặp được xử lý ở vùng Cleansed. Producer Kafka bật idempotence và \texttt{acks=all}. Khi ghi Kafka lỗi không phục hồi được, bridge thoát với mã lỗi để Docker khởi động lại thay vì xác nhận gói chưa được ghi.
+
+%% ------------------------------------------------------------
+\section{Triển khai vùng Raw}
+\label{sec:trien-khai-raw}
+
+\subsection{Quyết định tránh xung đột ghi đồng thời trên S3}
+
+Theo tài liệu Delta Lake (các bản đã tra đến 3.3), ở chế độ mặc định trên S3, ghi đồng thời từ nhiều tiến trình Spark khác nhau vào cùng một bảng có thể làm mất dữ liệu do S3 thiếu cơ chế đảm bảo loại trừ lẫn nhau; cơ chế mặc định chỉ an toàn khi các giao dịch đến từ một Spark driver duy nhất. Trong thiết kế ở Chương~\ref{chap:phan-tich-thiet-ke}, một số bảng chịu tác động từ nhiều tác vụ (P2 và P5 cùng ghi \texttt{cleansed.telemetry}; tác vụ bảo trì P6 compaction trên mọi bảng). Để tránh xung đột khi triển khai trên một máy với kho SILO, bảng \texttt{raw.telemetry} chỉ có duy nhất tác vụ streaming P1 ghi liên tục và mọi script thử nghiệm không ghi vào bảng này khi P1 đang chạy; đồng thời các tác vụ batch P5 (chạy bù) và P6 (compaction) được bộ điều phối lập lịch vào cửa sổ bảo trì hoặc thực thi tuần tự sau khi tạm dừng ghi đồng thời vào bảng đích, tránh hai driver ghi cùng lúc.
+
+\subsection{Luồng ghi Kafka vào bảng Raw}
+
+Tác vụ P1 được cài đặt trong mô-đun \texttt{src/ingestion/bronze.py} (cấu hình tại \texttt{config/bronze.yaml}) bằng PySpark Structured Streaming, đọc topic \texttt{aq.telemetry.raw} từ Kafka (bắt đầu từ vị trí lưu trong checkpoint hoặc \texttt{earliest} ở lần chạy đầu, giới hạn \texttt{maxOffsetsPerTrigger} mặc định 20.000 bản ghi mỗi đợt) và ghi nối thêm vào bảng Delta \texttt{s3a://lakehouse/raw/telemetry}. Đúng theo thiết kế ở mục~\ref{sec:raw}, dữ liệu giữ nguyên cột \col{payload_raw} dạng chuỗi mà không ép kiểu hay lọc bỏ bản ghi lỗi, bổ sung metadata nhận gồm \col{source_stream}, \col{source_partition}, \col{source_offset}, \col{source_key}, \col{source_timestamp}, \col{ingest_time} và \col{ingest_date}. Bảng được phân vùng mặc định theo cả ngày và mã trạm (\col{ingest_date}, \col{source_key}) và cho phép đổi qua tham số dòng lệnh \texttt{--partition-by} để phục vụ thực nghiệm so sánh với phương án chỉ phân vùng theo \col{ingest_date}. Chu kỳ kích hoạt mặc định là 10 giây (\texttt{processingTime="10 seconds"}); tiến độ ghi lưu tại \texttt{s3a://lakehouse/\_checkpoints/raw/telemetry} để khi khởi động lại không đọc trùng offset cũ và không mất gói.
+
+Để kiểm chứng tính toàn vẹn đầu - cuối của tầng Bronze, script đối soát \texttt{scripts/ops/reconcile\_bronze.py} đối chiếu nhật ký gửi JSONL của bộ giả lập với bảng Delta \texttt{raw.telemetry}: kiểm tra không thiếu \col{packet_id} duy nhất nào theo từng trạm, không phát sinh trùng khóa tự nhiên (\col{source_stream}, \col{source_partition}, \col{source_offset}) và đầy đủ các cột metadata bắt buộc.
+
+%% ------------------------------------------------------------
+\section{Triển khai vùng Cleansed và Quarantine}
+\label{sec:trien-khai-cleansed}
+
+Tác vụ P2 đọc luồng từ \texttt{raw.telemetry}, phân tích chuỗi JSON \col{payload_raw} theo schema khai báo của phiên bản \col{schema_ver}, chuẩn hóa kiểu dữ liệu và chuyển \col{event_time} về UTC. Để kiểm tra sự tồn tại của mã trạm (Q3), luồng đối chiếu với bảng \texttt{ref.dim\_station}.
+
+Các quy tắc chất lượng từ Q1 đến Q8 ở Bảng~\ref{tab:quy-tac-silver} được triển khai thành hai nhánh. Ở nhánh kiểm tra trong luồng (Q1 - Q6), bản ghi không phân tích được JSON, thiếu khóa bắt buộc hoặc có \col{station_id} không nằm trong \texttt{ref.dim\_station} được rẽ sang bảng \texttt{quarantine.telemetry\_rejected} kèm mã quy tắc và nội dung thô; các bản ghi lệch dấu thời gian quá dung sai (Q4) được giữ lại và gắn cờ \texttt{SUSPECT}, còn giá trị ngoài miền vật lý như nồng độ âm hoặc độ ẩm ngoài $[0;100]$ (Q5) được đặt về \texttt{null} và gắn cờ \texttt{INVALID\_PARTIAL}. Ở nhánh kiểm tra theo cửa sổ thời gian (Q7, Q8), các quy tắc biến thiên đột biến (spike) và giá trị kẹt đòi hỏi so sánh chuỗi các mẫu liên tiếp theo từng trạm nên được chạy ở tác vụ batch \col{cleansed_validate_batch} sau khi cửa sổ giờ kết thúc, cập nhật cờ \texttt{SUSPECT} để loại khỏi phép tính AQI.
+
+Việc khử trùng lặp thực hiện bằng \texttt{withWatermark("event\_time", "10 minutes")} kết hợp \texttt{dropDuplicates(["station\_id", "event\_time"])}, giữ bản ghi đến trước. Các gói có \col{event_time} trễ hơn watermark so với thời điểm hiện tại của luồng được tách sang bảng \texttt{quarantine.telemetry\_late} để P5 xử lý bù.
+
+%% ------------------------------------------------------------
+\section{Triển khai vùng Curated, Reference và điều phối}
+\label{sec:trien-khai-curated}
+
+\subsection{Khởi tạo vùng Reference}
+
+Trước khi chạy các job tổng hợp, một script khởi tạo nạp các bảng dimension trong vùng Reference (Bảng~\ref{tab:dim}): \texttt{ref.dim\_station} (5 trạm theo Bảng~\ref{tab:tram}), \texttt{ref.dim\_district}, \texttt{ref.dim\_time}, \texttt{ref.dim\_date} và \texttt{ref.dim\_aqi\_breakpoint} (chứa toàn bộ ngưỡng $BP_i$ ở Bảng~\ref{tab:vn-bp} gắn nhãn phiên bản \vnaqi{} 2019).
+
+\subsection{Tính toán AQI và ghi bảng Fact}
+
+Tác vụ P3 chạy theo từng cửa sổ giờ (gán nhãn theo thời điểm kết thúc cửa sổ giờ địa phương UTC+7), lọc các bản ghi có \col{quality_flag} khác \texttt{SUSPECT} và tính trung bình giờ cho từng thông số. Quy tắc đầy đủ yêu cầu số mẫu hợp lệ \col{n_x} $\ge 0{,}75 \cdot$ \col{expected_count}. Với \pmhai{} và \pmmuoi{}, P3 đọc tối đa 11 giá trị giờ liền trước từ \texttt{curated.fact\_aq\_hourly} để tính Nowcast theo công thức~\eqref{eq:nowcast} (yêu cầu ít nhất 2 trong 3 giá trị $c_1, c_2, c_3$), sau đó nội suy AQI theo công thức~\eqref{eq:aqi-x} và làm tròn nửa lên (half-up). Kết quả ghi vào \texttt{curated.fact\_aq\_hourly} bằng lệnh \texttt{MERGE} theo khóa (\col{hour_key}, \col{station_key}, \col{aqi_standard_key}) để đảm bảo tính idempotent.
+
+Tác vụ P4 chạy sau khi đủ 24 cửa sổ giờ của ngày (nhãn 01:00 đến 00:00 hôm sau) đã hoàn tất: tính trung bình 24 giờ cho bụi, giá trị trung bình 1 giờ lớn nhất cho \sox, CO, \noxd, \ozone{}, trung bình trượt 8 giờ lớn nhất cho \ozone{} (yêu cầu ít nhất 18/24 giờ hợp lệ cho ngày và 6/8 giờ hợp lệ cho cửa sổ 8 giờ), rồi ghi vào \texttt{curated.fact\_aq\_daily} bằng \texttt{MERGE}. Tác vụ P5 nạp các bản ghi từ \texttt{quarantine.telemetry\_late}, cập nhật \texttt{cleansed.telemetry} và gọi lại P3, P4 theo thứ tự thời gian cho các cửa sổ bị ảnh hưởng.
+
+\subsection{Điều phối bằng Apache Airflow}
+
+Apache Airflow được bổ sung vào cấu hình triển khai để lập lịch và quản lý phụ thuộc cho các tác vụ batch ở Bảng~\ref{tab:dag}. Mỗi tác vụ gọi thực thi script PySpark qua container \texttt{spark}, ghi nhật ký kết quả vào \texttt{ops.pipeline\_run\_log}. Các DAG được cấu hình tham số ngày/giờ mục tiêu (\texttt{logical\_date}) để hỗ trợ chạy bù khi cần tái xử lý.
+
+%% ------------------------------------------------------------
+\section{Triển khai phục vụ, dashboard và cảnh báo}
+\label{sec:trien-khai-serving}
+
+\subsection{Lớp truy vấn SQL với Trino}
+
+Trino được triển khai trong Docker Compose với connector Delta Lake kết nối trực tiếp tới kho S3 (SILO) và metastore dùng chung. Nhờ giao dịch ACID và nhật ký \texttt{\_delta\_log}, Trino đọc được ngay các phiên bản dữ liệu mới nhất từ vùng Curated, Reference và Ops mà không cần sao chép sang hệ quản trị dữ liệu trung gian. Các view phục vụ được định nghĩa gồm: trạng thái \vnaqi{} mới nhất của 5 trạm/quận, xu hướng AQI theo giờ và ngày, bảng xếp hạng trạm theo chỉ số ô nhiễm chính, và bảng tổng hợp chất lượng dữ liệu.
+
+\subsection{Dashboard và cảnh báo trên Grafana}
+
+Grafana kết nối với Trino làm nguồn dữ liệu và trình bày bốn nhóm thông tin: bản đồ 5 quận tại Hà Nội sử dụng tọa độ từ \texttt{ref.dim\_station} để tô màu điểm trạm theo 6 mức \vnaqi{} của Quyết định 1459/QĐ-TCMT (xanh, vàng, da cam, đỏ, tím, nâu); biểu đồ chuỗi thời gian thể hiện diễn biến AQI giờ, AQI ngày và nồng độ \pmhai{}, \pmmuoi{} đối chiếu với nhiệt độ, độ ẩm và tốc độ gió; bảng so sánh giữa các trạm hiển thị chất ô nhiễm chính (\col{dominant_pollutant}) cùng mức đầy đủ dữ liệu (\col{completeness_flag}); và bảng theo dõi tình trạng vận hành gồm số bản ghi lỗi theo mã quy tắc, thời điểm gói tin cuối cùng của từng trạm và độ trễ pipeline.
+
+Ba quy tắc cảnh báo được thiết lập trên Grafana: (1)~AQI giờ của trạm bất kỳ đạt từ 101 trở lên (mức Kém, Xấu, Rất xấu, Nguy hại); (2)~trạm không có bản ghi mới trong 5 phút liên tiếp; (3)~độ trễ đầu - cuối vượt ngưỡng 20 phút ở AQI giờ hoặc độ trễ tiêu thụ Kafka tăng liên tục.
+
+%% ------------------------------------------------------------
+\section{Triển khai chất lượng dữ liệu và giám sát}
+\label{sec:trien-khai-dq}
+
+Các kiểm tra chất lượng dữ liệu được thực thi tự động sau mỗi bước xử lý và ghi kết quả về bảng \texttt{ops.dq\_results}. Tại vùng Raw, tác vụ \col{dq_raw_reconcile} chạy mỗi giờ để đối soát số \col{packet_id} khác nhau giữa nhật ký gửi và \texttt{raw.telemetry}, đồng thời kiểm tra tỉ lệ gói phân tích được JSON. Tại vùng Cleansed, hệ thống thống kê tỉ lệ bản ghi đạt mức \texttt{OK}, tỉ lệ vi phạm từng quy tắc Q1 - Q8 và số lượng bản ghi trùng lặp bị loại. Tại vùng Curated, kiểm tra xác nhận tính duy nhất của khóa (\col{hour_key}, \col{station_key}) và (\col{date_key}, \col{station_key}), mức đầy đủ (\col{completeness_flag}) và tính nhất quán khi \col{aqi_hour} bằng giá trị lớn nhất của các \col{aqi_x}.
+
+Song song đó, tác vụ giám sát thu thập kích thước bảng, số lượng file Parquet trong từng phân vùng và độ mới dữ liệu (freshness) để kích hoạt cảnh báo sớm khi có sự cố tích tụ file nhỏ hoặc trạm mất kết nối.
+
+%% ------------------------------------------------------------
+\section{Tổng kết chương}
+
+Chương này đã lựa chọn giải pháp kỹ thuật cụ thể (Mosquitto, Kafka, SILO, Spark, Delta Lake, Airflow, Trino, Grafana) và triển khai hoàn chỉnh các thành phần của hệ thống trên Docker Compose: từ bộ giả lập IoT, bridge MQTT sang Kafka, các vùng Raw, Cleansed, Quarantine, Curated, Reference, mô-đun tính \vnaqi{}, điều phối, phục vụ và giám sát chất lượng dữ liệu. Kết quả kiểm thử và đánh giá khả năng mở rộng được trình bày ở Chương~4.

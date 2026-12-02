@@ -14,4 +14,11 @@ RUN pip install --no-cache-dir \
     "confluent-kafka>=2.5" \
     "paho-mqtt>=2.1,<3"
 
+RUN pip install --no-cache-dir \
+    pyyaml \
+    pytest
+
+ENV PYTHONPATH=/workspace/src \
+    PYTHONUNBUFFERED=1
+
 WORKDIR /workspace

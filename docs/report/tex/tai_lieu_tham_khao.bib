@@ -1,0 +1,236 @@
+% ============================================================
+% TAI_LIEU_THAM_KHAO.BIB
+% Tài liệu tham khảo cho đồ án Lakehouse và Pipeline dữ liệu chất lượng không khí
+% ============================================================
+
+% ------------------------------------------------------------
+% 1. LAKEHOUSE ARCHITECTURE & ZONES
+% ------------------------------------------------------------
+
+@inproceedings{armbrust2021,
+  author    = {Armbrust, Michael and Ghodsi, Ali and Xin, Reynold and Zaharia, Matei},
+  title     = {Lakehouse: A New Generation of Open Platforms that Unify Data Warehousing and Advanced Analytics},
+  booktitle = {Proceedings of the Conference on Innovative Data Systems Research (CIDR)},
+  year      = {2021},
+  url       = {https://mail.vldb.org/cidrdb/papers/2021/cidr2021_paper17.pdf}
+}
+
+@inproceedings{jain2023,
+  author    = {Jain, Pratik and Kraft, Peter and Power, Connor and Das, Tim and Stoica, Ion and Zaharia, Matei},
+  title     = {Analyzing and Comparing Lakehouse Storage Systems},
+  booktitle = {Proceedings of the Conference on Innovative Data Systems Research (CIDR)},
+  year      = {2023},
+  url       = {https://vldb.org/cidrdb/papers/2023/p92-jain.pdf}
+}
+
+@article{armbrust2020,
+  author  = {Armbrust, Michael and Das, Tim and Torres, Joseph and others},
+  title   = {Delta Lake: High-Performance ACID Table Storage over Cloud Object Stores},
+  journal = {Proceedings of the VLDB Endowment},
+  volume  = {13},
+  number  = {12},
+  year    = {2020},
+  url     = {https://vldb.org/pvldb/vol13/p3411-armbrust.pdf}
+}
+
+@misc{deltaprotocol,
+  author       = {{Delta Lake Project}},
+  title        = {Delta Transaction Log Protocol},
+  howpublished = {GitHub repository, \texttt{delta-io/delta}, \texttt{PROTOCOL.md}},
+  url          = {https://github.com/delta-io/delta/blob/master/PROTOCOL.md},
+  note         = {Accessed: 2026-11-02}
+}
+
+@misc{delta-releases,
+  author       = {{Delta Lake Project}},
+  title        = {Delta Lake Releases and Compatibility Matrix},
+  howpublished = {Official Documentation},
+  url          = {https://docs.delta.io/latest/releases.html},
+  note         = {Accessed: 2026-11-24}
+}
+
+@misc{databricks-medallion,
+  author       = {{Databricks}},
+  title        = {What is the Medallion Lakehouse Architecture?},
+  howpublished = {Online documentation},
+  url          = {https://docs.databricks.com/aws/lakehouse/medallion},
+  note         = {Accessed: 2026-11-02}
+}
+
+@misc{databricks-deploy,
+  author       = {{Databricks}},
+  title        = {Medallion Architecture and Deployment Zones},
+  howpublished = {Databricks Architecture Center},
+  url          = {https://docs.databricks.com/en/lakehouse/medallion.html},
+  note         = {Accessed: 2026-11-24}
+}
+
+@misc{fabric-medallion,
+  author       = {{Microsoft}},
+  title        = {Implement Medallion Lakehouse Architecture in Microsoft Fabric},
+  howpublished = {Microsoft Learn Documentation},
+  url          = {https://learn.microsoft.com/en-us/fabric/onelake/onelake-medallion-lakehouse-architecture},
+  note         = {Accessed: 2026-11-24}
+}
+
+@misc{ms-mdw,
+  author       = {{Microsoft}},
+  title        = {Modern Data Warehouse Architecture and Data Lake Zones},
+  howpublished = {Microsoft Azure Architecture Center},
+  url          = {https://learn.microsoft.com/en-us/azure/architecture/solution-ideas/articles/modern-data-warehouse},
+  note         = {Accessed: 2026-11-24}
+}
+
+% ------------------------------------------------------------
+% 2. DATA PROCESSING ARCHITECTURES
+% ------------------------------------------------------------
+
+@misc{ericsson-lambda-kappa,
+  author       = {{Ericsson}},
+  title        = {Data Processing Architectures -- Lambda and Kappa},
+  year         = {2015},
+  howpublished = {Ericsson Blog},
+  url          = {https://www.ericsson.com/en/blog/2015/11/data-processing-architectures--lambda-and-kappa},
+  note         = {Discusses Lambda and Kappa architectures}
+}
+
+@book{kleppmann2017,
+  author    = {Kleppmann, Martin},
+  title     = {Designing Data-Intensive Applications},
+  publisher = {O'Reilly Media},
+  year      = {2017}
+}
+
+@article{akidau2015,
+  author  = {Akidau, Tyler and Bradshaw, Robert and Chambers, Craig and Chernyak, Slava and Fern{\'a}ndez-Moctezuma, Rafael and Lax, Reuven and McVeety, Sam and Mills, Daniel and Perry, Frances and Schmidt, Eric and Whittle, Sam},
+  title   = {The Dataflow Model: A Practical Approach to Balancing Correctness, Latency, and Cost in Massive-Scale, Unbounded, Out-of-Order Data Processing},
+  journal = {Proceedings of the VLDB Endowment},
+  volume  = {8},
+  number  = {12},
+  year    = {2015}
+}
+
+% ------------------------------------------------------------
+% 3. MQTT, STREAM PROCESSING & OBJECT STORAGE
+% ------------------------------------------------------------
+
+@techreport{mqtt5,
+  author      = {Banks, Andrew and Briggs, Ed and Borgendale, Ken and Gupta, Rahul},
+  title       = {MQTT Version 5.0},
+  institution = {OASIS},
+  type        = {Committee Specification},
+  number      = {01},
+  month       = dec,
+  year        = {2017},
+  url         = {http://docs.oasis-open.org/mqtt/mqtt/v5.0/cs01/mqtt-v5.0-cs01.html}
+}
+
+@misc{spark-ss,
+  author       = {{Apache Spark}},
+  title        = {Structured Streaming Programming Guide},
+  howpublished = {Official Documentation},
+  url          = {https://spark.apache.org/docs/latest/structured-streaming-programming-guide.html},
+  note         = {Accessed: 2026-11-02}
+}
+
+@misc{minio-status,
+  author       = {{MinIO}},
+  title        = {MinIO Community Docker Image Archive Notice},
+  year         = {2026},
+  howpublished = {GitHub and Docker Hub},
+  url          = {https://github.com/minio/minio},
+  note         = {Community image removed from Docker Hub in September 2026}
+}
+
+@misc{silo-docs,
+  author       = {{Pigsty}},
+  title        = {SILO: Community Fork of MinIO Object Storage},
+  howpublished = {GitHub repository, \texttt{pgsty/silo}},
+  url          = {https://github.com/pgsty/silo},
+  note         = {Accessed: 2026-11-24}
+}
+
+% ------------------------------------------------------------
+% 4. DATA WAREHOUSE AND DIMENSIONAL MODELING
+% ------------------------------------------------------------
+
+@book{kimball2013,
+  author    = {Kimball, Ralph and Ross, Margy},
+  title     = {The Data Warehouse Toolkit: The Definitive Guide to Dimensional Modeling},
+  edition   = {3},
+  publisher = {Wiley},
+  year      = {2013}
+}
+
+% ------------------------------------------------------------
+% 5. AIR QUALITY MONITORING AND AQI
+% ------------------------------------------------------------
+
+@article{miletic2023,
+  author  = {Mileti{\'c}, Aleksa and Lukovac, Petar and Naumovi{\'c}, Tanja and Stojanovi{\'c}, Dejan and Labus, Aleksandar},
+  title   = {A Data Streaming Architecture for Air Quality Monitoring in Smart Cities},
+  journal = {Athens Journal of Technology \& Engineering},
+  volume  = {10},
+  number  = {4},
+  pages   = {215--226},
+  year    = {2023},
+  doi     = {10.30958/ajte.10-4-2},
+  url     = {https://rfos.fon.bg.ac.rs/handle/123456789/2723}
+}
+
+@techreport{tcmt1459,
+  author      = {{Tổng cục Môi trường}},
+  title       = {Quyết định số 1459/QĐ-TCMT ngày 12/11/2019 về việc ban hành Hướng dẫn kỹ thuật tính toán và công bố chỉ số chất lượng không khí Việt Nam (VN\_AQI)},
+  institution = {Tổng cục Môi trường},
+  address     = {Hà Nội},
+  year        = {2019},
+  url         = {https://cem.gov.vn/storage/news_file_attach/QD\%201459\%20TCMT\%20ngay\%2012.11.2019\%20AQI.pdf}
+}
+
+@techreport{epa2024,
+  author      = {{U.S. Environmental Protection Agency}},
+  title       = {PM NAAQS and Air Quality Index Fact Sheet},
+  institution = {U.S. Environmental Protection Agency},
+  month       = feb,
+  year        = {2024},
+  url         = {https://www.epa.gov/system/files/documents/2024-02/pm-naaqs-air-quality-index-fact-sheet.pdf}
+}
+
+@inproceedings{kersting2017,
+  author    = {Kersting, Thomas and others},
+  title     = {Internet of Things Architecture for Handling Stream Air Pollution Data},
+  booktitle = {Proceedings of the International Conference on Internet of Things and Big Data (IoTBDS)},
+  publisher = {SciTePress},
+  year      = {2017},
+  url       = {https://www.scitepress.org/Papers/2017/63548/}
+}
+
+@misc{estemd,
+  author       = {{ESTemd}},
+  title        = {ESTemd: A Distributed Processing Framework for Environmental Monitoring based on Apache Kafka Streaming Engine},
+  howpublished = {arXiv preprint},
+  number       = {arXiv:2104.01082},
+  year         = {2021},
+  url          = {https://arxiv.org/pdf/2104.01082}
+}
+
+@article{thanh2021,
+  author  = {Thanh, V. V. and Khoa, P. T. D. and Tùng, H. T. and Tài, V. V.},
+  title   = {Hệ thống IoT cho quan trắc tự động chất lượng không khí dựa trên chỉ số VN\_AQI},
+  journal = {Tạp chí Khoa học và Công nghệ -- Đại học Đà Nẵng},
+  volume  = {19},
+  number  = {7},
+  pages   = {19--24},
+  year    = {2021},
+  url     = {https://jst-ud.vn/jst-ud/article/download/7541/5391/6939}
+}
+
+@inproceedings{jesi2025,
+  author    = {Jesi, G. P. and Odorizzi, A. and Mazzini, G.},
+  title     = {Regional IoT Data Integration in a Big-Data Framework},
+  booktitle = {Workshop on Information and Communication Technologies},
+  publisher = {Softcom},
+  pages     = {1--6},
+  year      = {2025},
+  url       = {https://hdl.handle.net/11392/2624514}
+}

@@ -1,0 +1,327 @@
+{
+  "ok": true,
+  "sent_unique_packets": 120,
+  "sent_transmissions": 123,
+  "bronze_unique_packets_for_run": 120,
+  "bronze_rows_for_run": 492,
+  "diff_transmissions": 369,
+  "missing_count": 0,
+  "missing_sample": [],
+  "unrelated_rows": 36684,
+  "parse_errors": 0,
+  "total_bronze_rows": 37176,
+  "distinct_natural_keys": 37176,
+  "duplicate_natural_keys": 0,
+  "null_metadata_counts": {
+    "payload_raw": 0,
+    "source_stream": 0,
+    "source_partition": 0,
+    "source_offset": 0,
+    "ingest_time": 0,
+    "ingest_date": 0
+  },
+  "partition_columns": [
+    "ingest_date",
+    "source_key"
+  ],
+  "table_stats": {
+    "table_uri": "s3a://lakehouse/raw/telemetry",
+    "num_files": 125,
+    "size_in_bytes": 3832580
+  },
+  "per_station": {
+    "ST01": {
+      "sent_unique": 24,
+      "bronze_unique": 24,
+      "missing_unique": 0,
+      "sent_transmissions": 25,
+      "bronze_rows": 100,
+      "diff": 75
+    },
+    "ST02": {
+      "sent_unique": 24,
+      "bronze_unique": 24,
+      "missing_unique": 0,
+      "sent_transmissions": 25,
+      "bronze_rows": 100,
+      "diff": 75
+    },
+    "ST03": {
+      "sent_unique": 24,
+      "bronze_unique": 24,
+      "missing_unique": 0,
+      "sent_transmissions": 24,
+      "bronze_rows": 96,
+      "diff": 72
+    },
+    "ST04": {
+      "sent_unique": 24,
+      "bronze_unique": 24,
+      "missing_unique": 0,
+      "sent_transmissions": 24,
+      "bronze_rows": 96,
+      "diff": 72
+    },
+    "ST05": {
+      "sent_unique": 24,
+      "bronze_unique": 24,
+      "missing_unique": 0,
+      "sent_transmissions": 25,
+      "bronze_rows": 100,
+      "diff": 75
+    }
+  },
+  "partition_distribution": [
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST01",
+      "rows": 1000
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST02",
+      "rows": 1006
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST03",
+      "rows": 999
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST04",
+      "rows": 1003
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST05",
+      "rows": 1002
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST06",
+      "rows": 918
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST07",
+      "rows": 928
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST08",
+      "rows": 914
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST09",
+      "rows": 922
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST10",
+      "rows": 922
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST11",
+      "rows": 913
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST12",
+      "rows": 917
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST13",
+      "rows": 921
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST14",
+      "rows": 932
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST15",
+      "rows": 923
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST16",
+      "rows": 916
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST17",
+      "rows": 917
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST18",
+      "rows": 922
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST19",
+      "rows": 918
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST20",
+      "rows": 919
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST21",
+      "rows": 611
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST22",
+      "rows": 610
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST23",
+      "rows": 618
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST24",
+      "rows": 613
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST25",
+      "rows": 614
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST26",
+      "rows": 612
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST27",
+      "rows": 614
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST28",
+      "rows": 611
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST29",
+      "rows": 614
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST30",
+      "rows": 611
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST31",
+      "rows": 612
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST32",
+      "rows": 612
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST33",
+      "rows": 616
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST34",
+      "rows": 610
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST35",
+      "rows": 615
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST36",
+      "rows": 609
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST37",
+      "rows": 613
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST38",
+      "rows": 613
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST39",
+      "rows": 613
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST40",
+      "rows": 613
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST41",
+      "rows": 613
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST42",
+      "rows": 609
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST43",
+      "rows": 615
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST44",
+      "rows": 612
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST45",
+      "rows": 615
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST46",
+      "rows": 610
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST47",
+      "rows": 609
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST48",
+      "rows": 610
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST49",
+      "rows": 604
+    },
+    {
+      "ingest_date": "2026-12-02",
+      "source_key": "ST50",
+      "rows": 613
+    }
+  ],
+  "sent_log": "data/sent_log/sent_20261202T173312Z.jsonl"
+}

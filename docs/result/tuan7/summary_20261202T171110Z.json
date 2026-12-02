@@ -1,0 +1,49 @@
+{
+  "config": {
+    "stations": 5,
+    "interval_s": 5.0,
+    "seed": 42,
+    "speedup": 10.0,
+    "duration_s": 300.0,
+    "faults_enabled": true,
+    "sim_start": "2026-12-02T17:11:10.704Z"
+  },
+  "unique_packets_generated": 300,
+  "transmissions": 305,
+  "pending_at_end": 7,
+  "flushed_on_exit": true,
+  "max_lag_s": 0.0,
+  "wall_seconds": 30.048,
+  "tag_counts": {
+    "dup_copy": 5,
+    "flushed_on_exit": 7,
+    "invalid": 2,
+    "late": 14,
+    "late_beyond_watermark": 1,
+    "missing": 2,
+    "spike": 1
+  },
+  "per_station": {
+    "ST01": {
+      "generated": 60,
+      "transmissions": 61
+    },
+    "ST02": {
+      "generated": 60,
+      "transmissions": 62
+    },
+    "ST03": {
+      "generated": 60,
+      "transmissions": 60
+    },
+    "ST04": {
+      "generated": 60,
+      "transmissions": 61
+    },
+    "ST05": {
+      "generated": 60,
+      "transmissions": 61
+    }
+  },
+  "sent_log": "data/sent_log/sent_20261202T171110Z.jsonl"
+}

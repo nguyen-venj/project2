@@ -1,0 +1,21 @@
+# Cấu hình pipeline P1: thu nhận dữ liệu từ Kafka vào tầng Bronze (tuần 7).
+# Tham số dòng lệnh (--bootstrap, --partition-by, --available-now, ...) ghi đè các giá trị ở đây.
+
+kafka:
+  bootstrap_servers: kafka:9092   # có thể ghi đè bằng biến môi trường KAFKA_BOOTSTRAP
+  topic: aq.telemetry.raw
+  starting_offsets: earliest
+  max_offsets_per_trigger: 20000
+  fail_on_data_loss: true
+
+table:
+  path: raw/telemetry
+  checkpoint_path: _checkpoints/raw/telemetry
+  partition_by:
+    - ingest_date
+    - source_key
+
+streaming:
+  app_name: p1-kafka-to-bronze
+  trigger_interval: "10 seconds"
+  available_now: false

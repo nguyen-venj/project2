@@ -11,7 +11,7 @@ Thư mục này chứa toàn bộ đồ án: mã nguồn, môi trường chạy,
 | 3–4 | Cơ sở lý thuyết (Chương 2) | Hoàn thành | `docs/report/chuong2_co_so_ly_thuyet.tex` |
 | 5 | Phân tích, thiết kế (Chương 3) và dựng môi trường | Hoàn thành | `docs/report/chuong3_phan_tich_thiet_ke.tex`, `docker-compose.yml`, `docs/weekly/tuan05_moi_truong.md` |
 | 6 | Bộ giả lập IoT, luồng MQTT sang Kafka | Hoàn thành | `src/simulator/`, `src/bridge/`, `docs/weekly/tuan06_gia_lap_iot.md` |
-| 7 | Bronze: thu nhận từ Kafka, đối soát gói gửi và nhận | Chưa bắt đầu | |
+| 7 | Bronze: thu nhận từ Kafka, đối soát gói gửi và nhận | Hoàn thành | `src/ingestion/`, `config/bronze.yaml`, `scripts/ops/reconcile_bronze.py`, `docs/weekly/tuan07_tang_bronze.md`, `docs/result/tuan7/` |
 | 8 | Silver: làm sạch, khử trùng lặp, watermark | Chưa bắt đầu | |
 | 9 | Gold: AQI, fact và dim, điều phối (MVP) | Chưa bắt đầu | |
 | 10 | Serving, dashboard, cảnh báo | Chưa bắt đầu | |
@@ -31,12 +31,13 @@ Project2/
   .env.example               # mẫu biến môi trường; sao chép thành .env (không đưa .env lên Git)
   docker/                    # Dockerfile và cấu hình của từng dịch vụ
     spark/  app/  mosquitto/
-  config/                    # file cấu hình (simulator.yaml; các tuần sau thêm cấu hình mới)
+  config/                    # file cấu hình (simulator.yaml, bronze.yaml; các tuần sau thêm cấu hình mới)
   src/                       # mã nguồn, mỗi thành phần một thư mục con
-    simulator/  bridge/      # tuần 6 (tuần 7 trở đi: ingestion/, silver/, gold/, ...)
+    simulator/  bridge/      # tuần 6
+    ingestion/  lakehouse/   # tuần 7 (tuần 8 trở đi: silver/, gold/, ...)
   scripts/
     smoke/                   # kiểm tra tích hợp môi trường (tuần 5)
-    ops/                     # công cụ vận hành, đối soát (reconcile_kafka.py, ...)
+    ops/                     # công cụ vận hành, đối soát (reconcile_kafka.py, reconcile_bronze.py, ...)
   tests/                     # kiểm thử tự động (pytest)
   data/                      # dữ liệu sinh ra khi chạy (không đưa lên Git)
   docs/

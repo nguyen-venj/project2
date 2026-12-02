@@ -1,6 +1,6 @@
 name: lakehouse-aq
 
-# Môi trường dùng chung cho cả đồ án (thư mục gốc). Tuần 5: hạ tầng; tuần 6: bridge, simulator.
+# Môi trường dùng chung cho cả đồ án (thư mục gốc). Tuần 5: hạ tầng; tuần 6: bridge, simulator; tuần 7: bronze.
 # Môi trường tuần 5: kho S3 (SILO), broker MQTT, Kafka (KRaft), Spark + Delta Lake.
 # Chạy:  docker compose up -d --build
 # Dừng:  docker compose down        (giữ dữ liệu)
@@ -103,6 +103,7 @@ services:
 
   # ---------- Spark + Delta Lake (chế độ local) và các script ----------
   spark:
+    image: lakehouse-aq-spark:4.0.1
     build: ./docker/spark
     container_name: spark
     working_dir: /workspace
@@ -115,10 +116,13 @@ services:
       KAFKA_BOOTSTRAP: kafka:9092
       MQTT_HOST: mosquitto
       MQTT_PORT: "1883"
+      PYTHONPATH: /workspace/src
     volumes:
       - ./scripts:/workspace/scripts
       - ./src:/workspace/src
+      - ./config:/workspace/config
       - ./data:/workspace/data
+      - ./tests:/workspace/tests
       - ivy_cache:/root/.ivy2
     ports:
       - "4040:4040"   # Spark UI (khi có job đang chạy)
@@ -131,6 +135,39 @@ services:
         condition: service_completed_successfully
       mosquitto:
         condition: service_started
+
+  # ---------- Tuần 7: pipeline P1 ghi Kafka -> bảng Delta tầng Bronze (chạy liên tục) ----------
+  bronze:
+    image: lakehouse-aq-spark:4.0.1
+    build: ./docker/spark
+    container_name: bronze
+    working_dir: /workspace
+    command: ["python", "-u", "-m", "ingestion.bronze", "--config", "config/bronze.yaml"]
+    environment:
+      S3_ENDPOINT: http://silo:9000
+      S3_ACCESS_KEY: ${S3_USER}
+      S3_SECRET_KEY: ${S3_PASSWORD}
+      S3_BUCKET: ${S3_BUCKET}
+      KAFKA_BOOTSTRAP: kafka:9092
+      PYTHONPATH: /workspace/src
+      SPARK_DRIVER_MEMORY: "1g"
+    volumes:
+      - ./src:/workspace/src
+      - ./config:/workspace/config
+      - ./data:/workspace/data
+      - ivy_cache:/root/.ivy2
+    ports:
+      - "4041:4040"   # Spark UI của job streaming Bronze
+    depends_on:
+      silo:
+        condition: service_started
+      s3-init:
+        condition: service_completed_successfully
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
 
   # ---------- Tuần 6: bridge MQTT -> Kafka (chạy liên tục) ----------
   bridge:
