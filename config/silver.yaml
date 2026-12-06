@@ -1,0 +1,65 @@
+# Cấu hình pipeline P2 (Bronze -> Silver / Quarantine) và kiểm tra Q7/Q8 theo lô (tuần 8).
+# Tham số dòng lệnh ghi đè các giá trị ở đây.
+
+tables:
+  bronze_path: raw/telemetry
+  cleansed_path: cleansed/telemetry
+  rejected_path: quarantine/telemetry_rejected
+  late_path: quarantine/telemetry_late
+  dim_station_path: ref/dim_station
+  checkpoint_path: _checkpoints/cleansed/telemetry
+  partition_by:
+    - event_date
+    - station_id
+
+reference:
+  simulator_config_path: config/simulator.yaml
+  auto_init_dim_station: true
+
+streaming:
+  app_name: p2-bronze-to-silver
+  trigger_interval: "10 seconds"
+  available_now: false
+  max_files_per_trigger: 20
+
+quality:
+  # Watermark cho xử lý gói trễ và khử trùng lặp (giây) - khớp mục sec:cleansed
+  watermark_delay_s: 600
+  # Q4: lệch thời gian giữa event_time và ingest_time (tắt khi phát lại dữ liệu lịch sử cũ)
+  clock_skew_enabled: true
+  clock_skew_tolerance_s: 300
+  # Q5: miền giá trị vật lý hợp lệ (nồng độ ug/m3 khớp bảng ngưỡng VN_AQI QĐ 1459/QĐ-TCMT)
+  physical_bounds:
+    pm25: [0.0, 5000.0]
+    pm10: [0.0, 5000.0]
+    co: [0.0, 200000.0]
+    no2: [0.0, 10000.0]
+    so2: [0.0, 10000.0]
+    o3: [0.0, 5000.0]
+    temperature: [-50.0, 60.0]
+    humidity: [0.0, 100.0]
+    pressure: [850.0, 1100.0]
+    wind_speed: [0.0, 100.0]
+    wind_dir: [0.0, 360.0]
+    rainfall: [0.0, 500.0]
+  # Q7: ngưỡng biến thiên đột biến so với trung vị láng giềng (ug/m3)
+  spike_delta_thresholds:
+    pm25: 40.0
+    pm10: 70.0
+    co: 700.0
+    no2: 45.0
+    so2: 20.0
+    o3: 50.0
+  # Q8: danh sách cột kiểm tra kẹt và số mẫu liên tiếp tối thiểu
+  stuck_columns:
+    - pm25
+    - pm10
+    - co
+    - no2
+    - so2
+    - o3
+    - temperature
+    - humidity
+    - pressure
+  stuck_min_consecutive: 20
+  stuck_min_duration_s: 140

@@ -1,0 +1,86 @@
+{
+  "ok": true,
+  "total_cleansed": 5220,
+  "distinct_business_keys": 5220,
+  "duplicate_business_keys": 0,
+  "null_required_keys": {
+    "packet_id": 0,
+    "station_id": 0,
+    "event_time": 0,
+    "ingest_time": 0
+  },
+  "unknown_stations_in_cleansed": 0,
+  "out_of_range_leaks": 0,
+  "invalid_quality_flags": 0,
+  "quality_flag_counts": {
+    "INVALID_PARTIAL": 5,
+    "SUSPECT": 4532,
+    "OK": 683
+  },
+  "rule_counts": {
+    "Q4": 4500,
+    "Q5": 13,
+    "Q6": 59,
+    "Q7": 20,
+    "Q8": 30,
+    "Q3": 32166
+  },
+  "rejected_total": 32166,
+  "rejected_by_reason": {
+    "Q3:UNKNOWN_STATION": 32166
+  },
+  "late_total": 0,
+  "aqi_eligible_rows": 688,
+  "aqi_dust_ready_rows": 688,
+  "partition_columns": [
+    "event_date",
+    "station_id"
+  ],
+  "table_stats": {
+    "table_uri": "s3a://lakehouse/cleansed/telemetry",
+    "num_files": 137,
+    "size_in_bytes": 1280635
+  },
+  "per_station": {
+    "ST01": {
+      "total": 1044,
+      "ok": 141,
+      "invalid_partial": 3,
+      "suspect": 900,
+      "min_event_time": "2026-11-29 17:19:38.657000",
+      "max_event_time": "2026-12-06 10:09:51.206000"
+    },
+    "ST02": {
+      "total": 1044,
+      "ok": 144,
+      "invalid_partial": 0,
+      "suspect": 900,
+      "min_event_time": "2026-11-29 16:34:42.950000",
+      "max_event_time": "2026-12-06 10:09:51.206000"
+    },
+    "ST03": {
+      "total": 1044,
+      "ok": 144,
+      "invalid_partial": 0,
+      "suspect": 900,
+      "min_event_time": "2026-11-29 17:19:38.657000",
+      "max_event_time": "2026-12-06 10:09:51.206000"
+    },
+    "ST04": {
+      "total": 1044,
+      "ok": 114,
+      "invalid_partial": 0,
+      "suspect": 930,
+      "min_event_time": "2026-11-29 16:38:20.715000",
+      "max_event_time": "2026-12-06 10:09:51.206000"
+    },
+    "ST05": {
+      "total": 1044,
+      "ok": 140,
+      "invalid_partial": 2,
+      "suspect": 902,
+      "min_event_time": "2026-11-29 17:19:38.657000",
+      "max_event_time": "2026-12-06 10:09:51.206000"
+    }
+  }
+}

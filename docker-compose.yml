@@ -1,6 +1,6 @@
 name: lakehouse-aq
 
-# Môi trường dùng chung cho cả đồ án (thư mục gốc). Tuần 5: hạ tầng; tuần 6: bridge, simulator; tuần 7: bronze.
+# Môi trường dùng chung cho cả đồ án (thư mục gốc). Tuần 5: hạ tầng; tuần 6: bridge, simulator; tuần 7: bronze; tuần 8: silver.
 # Môi trường tuần 5: kho S3 (SILO), broker MQTT, Kafka (KRaft), Spark + Delta Lake.
 # Chạy:  docker compose up -d --build
 # Dừng:  docker compose down        (giữ dữ liệu)
@@ -167,6 +167,36 @@ services:
         condition: service_healthy
       kafka-init:
         condition: service_completed_successfully
+    restart: unless-stopped
+
+  # ---------- Tuần 8: pipeline P2 đọc raw.telemetry -> cleansed.telemetry & quarantine (chạy liên tục) ----------
+  silver:
+    image: lakehouse-aq-spark:4.0.1
+    build: ./docker/spark
+    container_name: silver
+    working_dir: /workspace
+    command: ["python", "-u", "-m", "silver.pipeline", "--config", "config/silver.yaml"]
+    environment:
+      S3_ENDPOINT: http://silo:9000
+      S3_ACCESS_KEY: ${S3_USER}
+      S3_SECRET_KEY: ${S3_PASSWORD}
+      S3_BUCKET: ${S3_BUCKET}
+      PYTHONPATH: /workspace/src
+      SPARK_DRIVER_MEMORY: "1g"
+    volumes:
+      - ./src:/workspace/src
+      - ./config:/workspace/config
+      - ./data:/workspace/data
+      - ivy_cache:/root/.ivy2
+    ports:
+      - "4042:4040"   # Spark UI của job streaming Silver
+    depends_on:
+      silo:
+        condition: service_started
+      s3-init:
+        condition: service_completed_successfully
+      bronze:
+        condition: service_started
     restart: unless-stopped
 
   # ---------- Tuần 6: bridge MQTT -> Kafka (chạy liên tục) ----------

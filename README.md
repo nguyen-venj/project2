@@ -12,7 +12,7 @@ Thư mục này chứa toàn bộ đồ án: mã nguồn, môi trường chạy,
 | 5 | Phân tích, thiết kế (Chương 3) và dựng môi trường | Hoàn thành | `docs/report/chuong3_phan_tich_thiet_ke.tex`, `docker-compose.yml`, `docs/weekly/tuan05_moi_truong.md` |
 | 6 | Bộ giả lập IoT, luồng MQTT sang Kafka | Hoàn thành | `src/simulator/`, `src/bridge/`, `docs/weekly/tuan06_gia_lap_iot.md` |
 | 7 | Bronze: thu nhận từ Kafka, đối soát gói gửi và nhận | Hoàn thành | `src/ingestion/`, `config/bronze.yaml`, `scripts/ops/reconcile_bronze.py`, `docs/weekly/tuan07_tang_bronze.md`, `docs/result/tuan7/` |
-| 8 | Silver: làm sạch, khử trùng lặp, watermark | Chưa bắt đầu | |
+| 8 | Silver: làm sạch, khử trùng lặp, watermark | Hoàn thành | `src/silver/`, `config/silver.yaml`, `scripts/ops/verify_silver.py`, `docs/weekly/tuan08_tang_silver.md`, `docs/result/tuan8/` |
 | 9 | Gold: AQI, fact và dim, điều phối (MVP) | Chưa bắt đầu | |
 | 10 | Serving, dashboard, cảnh báo | Chưa bắt đầu | |
 | 11 | Chất lượng dữ liệu, giám sát, kiểm thử | Chưa bắt đầu | |
