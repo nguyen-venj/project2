@@ -1,0 +1,48 @@
+# Cấu hình tầng Gold (Curated, Reference, Ops) và các pipeline P3, P4, P5, P6 (tuần 9).
+# Tham số dòng lệnh ghi đè các giá trị ở đây.
+
+tables:
+  cleansed_path: cleansed/telemetry
+  late_path: quarantine/telemetry_late
+  rejected_path: quarantine/telemetry_rejected
+  bronze_path: raw/telemetry
+  dim_station_path: ref/dim_station
+  dim_district_path: ref/dim_district
+  dim_time_path: ref/dim_time
+  dim_date_path: ref/dim_date
+  dim_aqi_breakpoint_path: ref/dim_aqi_breakpoint
+  fact_hourly_path: curated/fact_aq_hourly
+  fact_daily_path: curated/fact_aq_daily
+  agg_district_hourly_path: curated/agg_district_hourly
+  agg_district_daily_path: curated/agg_district_daily
+  ops_run_log_path: ops/pipeline_run_log
+
+reference:
+  simulator_config_path: config/simulator.yaml
+  dim_date_start: "2025-01-01"
+  dim_date_end: "2027-12-31"
+
+aggregation:
+  timezone: "Asia/Ho_Chi_Minh"
+  utc_offset_hours: 7
+  default_interval_s: 5.0
+  hourly_min_valid_ratio: 0.75
+  rolling_8h_min_hours: 6
+  daily_min_hours: 18
+  watermark_delay_s: 600
+  trend_delta_threshold: 5
+  code_version: "week09-mvp"
+
+maintenance:
+  vacuum_retention_hours: 168
+  run_vacuum: false
+  tables:
+    - raw/telemetry
+    - cleansed/telemetry
+    - quarantine/telemetry_rejected
+    - quarantine/telemetry_late
+    - curated/fact_aq_hourly
+    - curated/fact_aq_daily
+    - curated/agg_district_hourly
+    - curated/agg_district_daily
+    - ops/pipeline_run_log

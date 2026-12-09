@@ -3,6 +3,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from typing import Dict, List, Optional, Tuple
 
 I_LEVELS = [0, 50, 100, 150, 200, 300, 400, 500]
+AQI_STANDARD_KEY = 1
 AQI_STANDARD_VERSION = "VN_AQI_2019"
 HOURLY_MIN_VALID_RATIO = 0.75
 ROLLING_8H_MIN_HOURS = 6
@@ -22,6 +23,24 @@ BREAKPOINTS: Dict[str, List[Optional[float]]] = {
 
 def round_half_up(val: float) -> int:
     return int(Decimal(str(val)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+def round_sub_aqi(val: Optional[float]) -> Optional[int]:
+    """Làm tròn nửa lên cho AQI từng thông số nếu có giá trị."""
+    if val is None:
+        return None
+    return round_half_up(val)
+
+
+def classify_aqi_trend(delta: Optional[int], threshold: int = 5) -> Optional[str]:
+    """Phân loại xu hướng AQI theo độ lệch giữa kỳ hiện tại và kỳ liền trước."""
+    if delta is None:
+        return None
+    if delta >= threshold:
+        return "INCREASING"
+    if delta <= -threshold:
+        return "DECREASING"
+    return "STABLE"
 
 
 def nowcast(hourly_values: List[Optional[float]]) -> Optional[float]:

@@ -1,0 +1,49 @@
+{
+  "ok": true,
+  "reference_ok": true,
+  "reference_counts": {
+    "dim_station": 5,
+    "dim_district": 5,
+    "dim_time": 24,
+    "dim_date": 1095,
+    "dim_aqi_breakpoint": 56
+  },
+  "fact_aq_hourly": {
+    "total": 143,
+    "distinct_keys": 143,
+    "duplicate_keys": 0,
+    "aqi_consistency_errors": 0,
+    "valid_aqi_rows": 121,
+    "completeness_counts": {
+      "PARTIAL": 3,
+      "COMPLETE": 118,
+      "INSUFFICIENT": 22
+    },
+    "trend_counts": {
+      "NULL": 29,
+      "INCREASING": 27,
+      "STABLE": 60,
+      "DECREASING": 27
+    }
+  },
+  "agg_district_hourly": {
+    "total": 143,
+    "distinct_keys": 143,
+    "duplicate_keys": 0,
+    "aqi_consistency_errors": 0
+  },
+  "fact_aq_daily": {
+    "total": 20,
+    "distinct_keys": 20,
+    "duplicate_keys": 0,
+    "aqi_consistency_errors": 0,
+    "valid_aqi_rows": 5
+  },
+  "agg_district_daily": {
+    "total": 20,
+    "distinct_keys": 20,
+    "duplicate_keys": 0,
+    "aqi_consistency_errors": 0
+  },
+  "ops_pipeline_run_log_rows": 14
+}

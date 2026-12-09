@@ -144,7 +144,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     start_dt = _parse_iso_utc(args.start_time)
     end_dt = _parse_iso_utc(args.end_time)
 
-    spark = get_spark("cleansed-validate-batch", with_kafka=False, driver_memory="1g")
+    spark = get_spark("cleansed-validate-batch", with_kafka=False, driver_memory=None)
     spark.sparkContext.setLogLevel("WARN")
     try:
         res = run_validate_batch(

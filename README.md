@@ -13,7 +13,7 @@ Thư mục này chứa toàn bộ đồ án: mã nguồn, môi trường chạy,
 | 6 | Bộ giả lập IoT, luồng MQTT sang Kafka | Hoàn thành | `src/simulator/`, `src/bridge/`, `docs/weekly/tuan06_gia_lap_iot.md` |
 | 7 | Bronze: thu nhận từ Kafka, đối soát gói gửi và nhận | Hoàn thành | `src/ingestion/`, `config/bronze.yaml`, `scripts/ops/reconcile_bronze.py`, `docs/weekly/tuan07_tang_bronze.md`, `docs/result/tuan7/` |
 | 8 | Silver: làm sạch, khử trùng lặp, watermark | Hoàn thành | `src/silver/`, `config/silver.yaml`, `scripts/ops/verify_silver.py`, `docs/weekly/tuan08_tang_silver.md`, `docs/result/tuan8/` |
-| 9 | Gold: AQI, fact và dim, điều phối (MVP) | Chưa bắt đầu | |
+| 9 | Gold: AQI, fact và dim, điều phối (MVP) | Hoàn thành | `src/gold/`, `config/gold.yaml`, `airflow/dags/`, `docker/airflow/`, `docs/weekly/tuan09_tang_gold.md`, `docs/result/tuan9/` |
 | 10 | Serving, dashboard, cảnh báo | Chưa bắt đầu | |
 | 11 | Chất lượng dữ liệu, giám sát, kiểm thử | Chưa bắt đầu | |
 | 12–13 | Đánh giá khả năng mở rộng | Chưa bắt đầu | |
@@ -30,11 +30,14 @@ Project2/
   docker-compose.yml         # mọi dịch vụ của hệ thống (thêm dịch vụ mới vào đây)
   .env.example               # mẫu biến môi trường; sao chép thành .env (không đưa .env lên Git)
   docker/                    # Dockerfile và cấu hình của từng dịch vụ
-    spark/  app/  mosquitto/
-  config/                    # file cấu hình (simulator.yaml, bronze.yaml; các tuần sau thêm cấu hình mới)
+    spark/  app/  mosquitto/  airflow/
+  config/                    # file cấu hình (simulator.yaml, bronze.yaml, silver.yaml, gold.yaml)
   src/                       # mã nguồn, mỗi thành phần một thư mục con
     simulator/  bridge/      # tuần 6
-    ingestion/  lakehouse/   # tuần 7 (tuần 8 trở đi: silver/, gold/, ...)
+    ingestion/  lakehouse/   # tuần 7
+    silver/                  # tuần 8
+    gold/                    # tuần 9
+  airflow/dags/              # 6 DAG điều phối batch (tuần 9)
   scripts/
     smoke/                   # kiểm tra tích hợp môi trường (tuần 5)
     ops/                     # công cụ vận hành, đối soát (reconcile_kafka.py, reconcile_bronze.py, ...)

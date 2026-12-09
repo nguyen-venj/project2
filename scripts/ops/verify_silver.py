@@ -33,7 +33,7 @@ def main() -> int:
     if args.cleansed_path:
         cfg.cleansed_path = args.cleansed_path
 
-    spark = get_spark("verify-silver", with_kafka=False, driver_memory="1g")
+    spark = get_spark("verify-silver", with_kafka=False, driver_memory=None)
     spark.sparkContext.setLogLevel("WARN")
     try:
         report = audit_silver_tables(spark, cfg)

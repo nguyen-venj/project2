@@ -1,6 +1,6 @@
 name: lakehouse-aq
 
-# Môi trường dùng chung cho cả đồ án (thư mục gốc). Tuần 5: hạ tầng; tuần 6: bridge, simulator; tuần 7: bronze; tuần 8: silver.
+# Môi trường dùng chung cho cả đồ án (thư mục gốc). Tuần 5: hạ tầng; tuần 6: bridge, simulator; tuần 7: bronze; tuần 8: silver; tuần 9: airflow (gold).
 # Môi trường tuần 5: kho S3 (SILO), broker MQTT, Kafka (KRaft), Spark + Delta Lake.
 # Chạy:  docker compose up -d --build
 # Dừng:  docker compose down        (giữ dữ liệu)
@@ -75,6 +75,7 @@ services:
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
       KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_HEAP_OPTS: "-Xmx512m -Xms256m"
     volumes:
       - kafka_data:/var/lib/kafka/data
     healthcheck:
@@ -117,12 +118,15 @@ services:
       MQTT_HOST: mosquitto
       MQTT_PORT: "1883"
       PYTHONPATH: /workspace/src
+      SPARK_MASTER: "local[1]"
+      SPARK_DRIVER_MEMORY: "768m"
     volumes:
       - ./scripts:/workspace/scripts
       - ./src:/workspace/src
       - ./config:/workspace/config
       - ./data:/workspace/data
       - ./tests:/workspace/tests
+      - ./airflow:/workspace/airflow:ro
       - ivy_cache:/root/.ivy2
     ports:
       - "4040:4040"   # Spark UI (khi có job đang chạy)
@@ -150,7 +154,8 @@ services:
       S3_BUCKET: ${S3_BUCKET}
       KAFKA_BOOTSTRAP: kafka:9092
       PYTHONPATH: /workspace/src
-      SPARK_DRIVER_MEMORY: "1g"
+      SPARK_MASTER: "local[1]"
+      SPARK_DRIVER_MEMORY: "512m"
     volumes:
       - ./src:/workspace/src
       - ./config:/workspace/config
@@ -182,7 +187,8 @@ services:
       S3_SECRET_KEY: ${S3_PASSWORD}
       S3_BUCKET: ${S3_BUCKET}
       PYTHONPATH: /workspace/src
-      SPARK_DRIVER_MEMORY: "1g"
+      SPARK_MASTER: "local[1]"
+      SPARK_DRIVER_MEMORY: "512m"
     volumes:
       - ./src:/workspace/src
       - ./config:/workspace/config
@@ -240,8 +246,46 @@ services:
       mosquitto:
         condition: service_started
 
+  # ---------- Tuần 9: điều phối Apache Airflow (SequentialExecutor + SQLite, gọi container spark) ----------
+  airflow:
+    image: lakehouse-aq-airflow:2.10.5
+    build: ./docker/airflow
+    container_name: airflow
+    ports:
+      - "8080:8080"
+    environment:
+      AIRFLOW__CORE__EXECUTOR: SequentialExecutor
+      AIRFLOW__CORE__PARALLELISM: "1"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: sqlite:////opt/airflow/db/airflow.db
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      AIRFLOW__WEBSERVER__WORKERS: "1"
+      AIRFLOW__SCHEDULER__PARSING_PROCESSES: "1"
+      AIRFLOW__SCHEDULER__MIN_FILE_PROCESS_INTERVAL: "30"
+      AIRFLOW__SCHEDULER__DAG_DIR_LIST_INTERVAL: "60"
+      PYTHONDONTWRITEBYTECODE: "1"
+      AIRFLOW_ADMIN_USER: ${AIRFLOW_ADMIN_USER:-admin}
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-admin}
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - /var/run/docker.sock:/var/run/docker.sock
+      - airflow_data:/opt/airflow/db
+      - airflow_logs:/opt/airflow/logs
+    depends_on:
+      spark:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/health > /dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 45s
+    restart: unless-stopped
+
 volumes:
   s3_data:
   mosquitto_data:
   kafka_data:
   ivy_cache:
+  airflow_data:
+  airflow_logs:
