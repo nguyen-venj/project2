@@ -1,0 +1,1063 @@
+{
+  "uid": "lakehouse-aq-overview",
+  "title": "VN_AQI Lakehouse Air Quality",
+  "tags": ["lakehouse", "vn-aqi", "trino", "serving"],
+  "timezone": "Asia/Ho_Chi_Minh",
+  "schemaVersion": 40,
+  "version": 2,
+  "refresh": "30s",
+  "editable": true,
+  "graphTooltip": 1,
+  "time": {
+    "from": "now-14d",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "station",
+        "label": "Trạm",
+        "type": "query",
+        "datasource": {
+          "type": "trino-datasource",
+          "uid": "trino-lakehouse"
+        },
+        "query": "SELECT DISTINCT station_id FROM delta.ref.dim_station WHERE is_current = TRUE ORDER BY station_id",
+        "definition": "SELECT DISTINCT station_id FROM delta.ref.dim_station WHERE is_current = TRUE ORDER BY station_id",
+        "includeAll": true,
+        "multi": true,
+        "refresh": 1,
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": ["All"],
+          "value": ["$__all"]
+        }
+      },
+      {
+        "name": "district",
+        "label": "Quận",
+        "type": "query",
+        "datasource": {
+          "type": "trino-datasource",
+          "uid": "trino-lakehouse"
+        },
+        "query": "SELECT DISTINCT district_name FROM delta.ref.dim_district ORDER BY district_name",
+        "definition": "SELECT DISTINCT district_name FROM delta.ref.dim_district ORDER BY district_name",
+        "includeAll": true,
+        "multi": true,
+        "refresh": 1,
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": ["All"],
+          "value": ["$__all"]
+        }
+      },
+      {
+        "name": "completeness",
+        "label": "Mức đầy đủ",
+        "type": "query",
+        "datasource": {
+          "type": "trino-datasource",
+          "uid": "trino-lakehouse"
+        },
+        "query": "SELECT DISTINCT completeness_flag FROM delta.curated.fact_aq_hourly ORDER BY completeness_flag",
+        "definition": "SELECT DISTINCT completeness_flag FROM delta.curated.fact_aq_hourly ORDER BY completeness_flag",
+        "includeAll": true,
+        "multi": true,
+        "refresh": 1,
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": ["All"],
+          "value": ["$__all"]
+        }
+      },
+      {
+        "name": "aqi_category",
+        "label": "Mức VN_AQI",
+        "type": "query",
+        "datasource": {
+          "type": "trino-datasource",
+          "uid": "trino-lakehouse"
+        },
+        "query": "SELECT DISTINCT aqi_category FROM delta.curated.fact_aq_hourly WHERE aqi_category IS NOT NULL ORDER BY aqi_category",
+        "definition": "SELECT DISTINCT aqi_category FROM delta.curated.fact_aq_hourly WHERE aqi_category IS NOT NULL ORDER BY aqi_category",
+        "includeAll": true,
+        "multi": true,
+        "refresh": 1,
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": ["All"],
+          "value": ["$__all"]
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 101,
+      "type": "stat",
+      "title": "VN_AQI cao nhất hiện tại",
+      "datasource": {
+        "type": "trino-datasource",
+        "uid": "trino-lakehouse"
+      },
+      "gridPos": { "h": 4, "w": 5, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "trino-datasource",
+            "uid": "trino-lakehouse"
+          },
+          "rawSQL": "SELECT MAX(aqi_hour) AS \"VN_AQI cao nhất\" FROM serving.aq.v_station_latest_aqi WHERE station_id IN (${station:singlequote}) AND district_name IN (${district:singlequote}) AND completeness_flag IN (${completeness:singlequote}) AND aqi_category IN (${aqi_category:singlequote})",
+          "format": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#00E400", "value": null },
+              { "color": "#FFFF00", "value": 51 },
+              { "color": "#FF7E00", "value": 101 },
+              { "color": "#FF0000", "value": 151 },
+              { "color": "#8F3F97", "value": 201 },
+              { "color": "#7E0023", "value": 301 }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 102,
+      "type": "stat",
+      "title": "VN_AQI trung bình khu vực",
+      "datasource": {
+        "type": "trino-datasource",
+        "uid": "trino-lakehouse"
+      },
+      "gridPos": { "h": 4, "w": 5, "x": 5, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "trino-datasource",
+            "uid": "trino-lakehouse"
+          },
+          "rawSQL": "SELECT ROUND(AVG(CAST(aqi_hour AS DOUBLE)), 1) AS \"VN_AQI trung bình\" FROM serving.aq.v_station_latest_aqi WHERE station_id IN (${station:singlequote}) AND district_name IN (${district:singlequote}) AND completeness_flag IN (${completeness:singlequote}) AND aqi_category IN (${aqi_category:singlequote})",
+          "format": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#00E400", "value": null },
+              { "color": "#FFFF00", "value": 51 },
+              { "color": "#FF7E00", "value": 101 },
+              { "color": "#FF0000", "value": 151 },
+              { "color": "#8F3F97", "value": 201 },
+              { "color": "#7E0023", "value": 301 }
+            ]
+          },
+          "decimals": 1,
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 103,
+      "type": "stat",
+      "title": "Số trạm vượt ngưỡng Kém (>= 101)",
+      "datasource": {
+        "type": "trino-datasource",
+        "uid": "trino-lakehouse"
+      },
+      "gridPos": { "h": 4, "w": 5, "x": 10, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "trino-datasource",
+            "uid": "trino-lakehouse"
+          },
+          "rawSQL": "SELECT COUNT(*) AS \"Trạm >= 101\" FROM serving.aq.v_station_latest_aqi WHERE aqi_hour >= 101 AND station_id IN (${station:singlequote}) AND district_name IN (${district:singlequote}) AND completeness_flag IN (${completeness:singlequote}) AND aqi_category IN (${aqi_category:singlequote})",
+          "format": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#56A64B", "value": null },
+              { "color": "#EAB839", "value": 1 },
+              { "color": "#FF7E00", "value": 2 },
+              { "color": "#FF0000", "value": 4 }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 104,
+      "type": "stat",
+      "title": "Tổng bản ghi sạch (Silver)",
+      "datasource": {
+        "type": "trino-datasource",
+        "uid": "trino-lakehouse"
+      },
+      "gridPos": { "h": 4, "w": 5, "x": 15, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "trino-datasource",
+            "uid": "trino-lakehouse"
+          },
+          "rawSQL": "SELECT SUM(total_cleansed_rows) AS \"Bản ghi sạch\" FROM serving.aq.v_pipeline_health WHERE station_id IN (${station:singlequote}) AND district_name IN (${district:singlequote})",
+          "format": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "fixed", "fixedColor": "#5794F2" },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 105,
+      "type": "stat",
+      "title": "Tỉ lệ dữ liệu đạt chuẩn (%)",
+      "datasource": {
+        "type": "trino-datasource",
+        "uid": "trino-lakehouse"
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "trino-datasource",
+            "uid": "trino-lakehouse"
+          },
+          "rawSQL": "SELECT CAST(ROUND(100.0 * CAST(ok_rows + invalid_partial_rows AS DOUBLE) / NULLIF(CAST(total_cleansed AS DOUBLE), 0.0), 1) AS DOUBLE) AS \"Đạt chuẩn (%)\" FROM (SELECT ok_rows, invalid_partial_rows, total_cleansed FROM serving.aq.v_data_quality_summary LIMIT 1)",
+          "format": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#FF7E00", "value": null },
+              { "color": "#EAB839", "value": 80 },
+              { "color": "#56A64B", "value": 90 }
+            ]
+          },
+          "decimals": 1,
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 100,
+      "type": "row",
+      "title": "Nhóm 1: Bản đồ 5 quận & Trạng thái VN_AQI hiện tại",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 4 }
+    },
+    {
+      "id": 1,
+      "type": "geomap",
+      "title": "Bản đồ VN_AQI 5 quận Hà Nội",
+      "datasource": {
+        "type": "trino-datasource",
+        "uid": "trino-lakehouse"
+      },
+      "gridPos": { "h": 10, "w": 12, "x": 0, "y": 5 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "trino-datasource",
+            "uid": "trino-lakehouse"
+          },
+          "rawSQL": "SELECT station_id, station_name, district_name, lat, lon, aqi_hour, aqi_category, dominant_pollutant, nowcast_pm25, time_utc FROM serving.aq.v_station_latest_aqi WHERE station_id IN (${station:singlequote}) AND district_name IN (${district:singlequote}) AND completeness_flag IN (${completeness:singlequote}) AND aqi_category IN (${aqi_category:singlequote}) ORDER BY station_id",
+          "format": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#00E400", "value": null },
+              { "color": "#FFFF00", "value": 51 },
+              { "color": "#FF7E00", "value": 101 },
+              { "color": "#FF0000", "value": 151 },
+              { "color": "#8F3F97", "value": 201 },
+              { "color": "#7E0023", "value": 301 }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "basemap": {
+          "type": "osm-standard",
+          "name": "OpenStreetMap",
+          "config": {}
+        },
+        "controls": {
+          "showZoom": true,
+          "mouseWheelZoom": true,
+          "showAttribution": true,
+          "showScale": true
+        },
+        "tooltip": {
+          "mode": "details"
+        },
+        "view": {
+          "id": "coords",
+          "lat": 21.03,
+          "lon": 105.825,
+          "zoom": 12
+        },
+        "layers": [
+          {
+            "name": "Trạm quan trắc VN_AQI",
+            "type": "markers",
+            "tooltip": true,
+            "config": {
+              "showLegend": true,
+              "style": {
+                "color": {
+                  "fixed": "#00E400",
+                  "field": "aqi_hour"
+                },
+                "opacity": 0.92,
+                "rotation": {
+                  "fixed": 0,
+                  "min": -360,
+                  "max": 360,
+                  "mode": "mod"
+                },
+                "size": {
+                  "fixed": 13,
+                  "min": 9,
+                  "max": 22,
+                  "field": "aqi_hour"
+                },
+                "symbol": {
+                  "fixed": "img/icons/marker/circle.svg",
+                  "mode": "fixed"
+                },
+                "text": {
+                  "field": "station_id",
+                  "fixed": ""
+                },
+                "textConfig": {
+                  "fontSize": 12,
+                  "offsetX": 0,
+                  "offsetY": -15,
+                  "textAlign": "center",
+                  "textBaseline": "bottom"
+                }
+              }
+            },
+            "location": {
+              "mode": "coords",
+              "latitude": "lat",
+              "longitude": "lon"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "VN_AQI giờ hiện tại theo trạm",
+      "datasource": {
+        "type": "trino-datasource",
+        "uid": "trino-lakehouse"
+      },
+      "gridPos": { "h": 10, "w": 7, "x": 12, "y": 5 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "trino-datasource",
+            "uid": "trino-lakehouse"
+          },
+          "rawSQL": "SELECT station_id || ' - ' || district_name AS station, aqi_hour FROM serving.aq.v_station_latest_aqi WHERE station_id IN (${station:singlequote}) AND district_name IN (${district:singlequote}) AND completeness_flag IN (${completeness:singlequote}) AND aqi_category IN (${aqi_category:singlequote}) ORDER BY station_id",
+          "format": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#00E400", "value": null },
+              { "color": "#FFFF00", "value": 51 },
+              { "color": "#FF7E00", "value": 101 },
+              { "color": "#FF0000", "value": 151 },
+              { "color": "#8F3F97", "value": 201 },
+              { "color": "#7E0023", "value": 301 }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "/^aqi_hour$/",
+          "values": true
+        },
+        "showPercentChange": false,
+        "textMode": "value_and_name"
+      }
+    },
+    {
+      "id": 3,
+      "type": "alertlist",
+      "title": "Trạng thái cảnh báo hệ thống",
+      "gridPos": { "h": 10, "w": 5, "x": 19, "y": 5 },
+      "options": {
+        "alertInstanceLabelFilter": "",
+        "alertName": "",
+        "dashboardAlerts": false,
+        "groupBy": [],
+        "groupMode": "default",
+        "maxItems": 20,
+        "sortOrder": 1,
+        "stateFilter": {
+          "error": true,
+          "firing": true,
+          "noData": true,
+          "normal": true,
+          "pending": true
+        },
+        "viewMode": "list"
+      }
+    },
+    {
+      "id": 200,
+      "type": "row",
+      "title": "Nhóm 2: Diễn biến AQI theo thời gian & Đối chiếu thời tiết",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 15 }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Diễn biến VN_AQI giờ theo trạm",
+      "datasource": {
+        "type": "trino-datasource",
+        "uid": "trino-lakehouse"
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "trino-datasource",
+            "uid": "trino-lakehouse"
+          },
+          "rawSQL": "SELECT time_utc AS time, station_id, CAST(aqi_hour AS DOUBLE) AS aqi_hour FROM serving.aq.v_hourly_aqi_trend WHERE $__timeFilter(time_utc) AND aqi_hour IS NOT NULL AND station_id IN (${station:singlequote}) AND district_name IN (${district:singlequote}) AND completeness_flag IN (${completeness:singlequote}) AND aqi_category IN (${aqi_category:singlequote}) ORDER BY time_utc ASC",
+          "format": 0
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "gradientMode": "opacity",
+            "spanNulls": true,
+            "showPoints": "auto",
+            "thresholdsStyle": { "mode": "dashed" }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#00E400", "value": null },
+              { "color": "#FFFF00", "value": 51 },
+              { "color": "#FF7E00", "value": 101 },
+              { "color": "#FF0000", "value": 151 },
+              { "color": "#8F3F97", "value": 201 },
+              { "color": "#7E0023", "value": 301 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": ["lastNotNull", "mean", "max"]
+        },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Diễn biến VN_AQI ngày theo trạm",
+      "datasource": {
+        "type": "trino-datasource",
+        "uid": "trino-lakehouse"
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "trino-datasource",
+            "uid": "trino-lakehouse"
+          },
+          "rawSQL": "SELECT time_utc AS time, station_id, CAST(aqi_day AS DOUBLE) AS aqi_day FROM serving.aq.v_daily_aqi_trend WHERE $__timeFilter(time_utc) AND aqi_day IS NOT NULL AND station_id IN (${station:singlequote}) AND district_name IN (${district:singlequote}) AND completeness_flag IN (${completeness:singlequote}) AND aqi_category IN (${aqi_category:singlequote}) ORDER BY time_utc ASC",
+          "format": 0
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 75,
+            "gradientMode": "opacity",
+            "thresholdsStyle": { "mode": "dashed" }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#00E400", "value": null },
+              { "color": "#FFFF00", "value": 51 },
+              { "color": "#FF7E00", "value": 101 },
+              { "color": "#FF0000", "value": 151 },
+              { "color": "#8F3F97", "value": 201 },
+              { "color": "#7E0023", "value": 301 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": ["lastNotNull", "mean", "max"]
+        },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Nồng độ bụi PM2.5 & PM10 (Nowcast / 1h, µg/m³)",
+      "datasource": {
+        "type": "trino-datasource",
+        "uid": "trino-lakehouse"
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "trino-datasource",
+            "uid": "trino-lakehouse"
+          },
+          "rawSQL": "SELECT time_utc AS time, station_id || ' PM2.5' AS metric, nowcast_pm25 FROM serving.aq.v_hourly_aqi_trend WHERE $__timeFilter(time_utc) AND nowcast_pm25 IS NOT NULL AND station_id IN (${station:singlequote}) AND district_name IN (${district:singlequote}) AND completeness_flag IN (${completeness:singlequote}) ORDER BY time_utc ASC",
+          "format": 0
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "trino-datasource",
+            "uid": "trino-lakehouse"
+          },
+          "rawSQL": "SELECT time_utc AS time, station_id || ' PM10' AS metric, nowcast_pm10 FROM serving.aq.v_hourly_aqi_trend WHERE $__timeFilter(time_utc) AND nowcast_pm10 IS NOT NULL AND station_id IN (${station:singlequote}) AND district_name IN (${district:singlequote}) AND completeness_flag IN (${completeness:singlequote}) ORDER BY time_utc ASC",
+          "format": 0
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "conugm3",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": ["lastNotNull", "mean", "max"]
+        },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Đối chiếu Thời tiết với VN_AQI giờ (trục kép)",
+      "datasource": {
+        "type": "trino-datasource",
+        "uid": "trino-lakehouse"
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "trino-datasource",
+            "uid": "trino-lakehouse"
+          },
+          "rawSQL": "SELECT time_utc AS time, ROUND(AVG(CAST(aqi_hour AS DOUBLE)), 1) AS \"VN_AQI giờ\", ROUND(AVG(avg_temperature), 1) AS \"Nhiệt độ (°C)\", ROUND(AVG(avg_humidity), 1) AS \"Độ ẩm (%)\", ROUND(AVG(avg_wind_speed), 2) AS \"Tốc độ gió (m/s)\" FROM serving.aq.v_hourly_aqi_trend WHERE $__timeFilter(time_utc) AND station_id IN (${station:singlequote}) AND district_name IN (${district:singlequote}) AND completeness_flag IN (${completeness:singlequote}) GROUP BY time_utc ORDER BY time_utc ASC",
+          "format": 0
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "spanNulls": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "VN_AQI giờ" },
+            "properties": [
+              { "id": "color", "value": { "mode": "fixed", "fixedColor": "#FF7E00" } },
+              { "id": "custom.axisPlacement", "value": "right" },
+              { "id": "custom.axisLabel", "value": "VN_AQI" },
+              { "id": "custom.lineWidth", "value": 3 },
+              { "id": "custom.fillOpacity", "value": 15 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Nhiệt độ (°C)" },
+            "properties": [
+              { "id": "color", "value": { "mode": "fixed", "fixedColor": "#F2495C" } },
+              { "id": "unit", "value": "celsius" },
+              { "id": "custom.axisPlacement", "value": "left" },
+              { "id": "custom.axisLabel", "value": "Nhiệt độ (°C) / Gió (m/s)" }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Tốc độ gió (m/s)" },
+            "properties": [
+              { "id": "color", "value": { "mode": "fixed", "fixedColor": "#73BF69" } },
+              { "id": "unit", "value": "velocityms" },
+              { "id": "custom.axisPlacement", "value": "left" },
+              { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [8, 6] } }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Độ ẩm (%)" },
+            "properties": [
+              { "id": "color", "value": { "mode": "fixed", "fixedColor": "#5794F2" } },
+              { "id": "unit", "value": "percent" },
+              { "id": "custom.axisPlacement", "value": "right" },
+              { "id": "custom.axisLabel", "value": "Độ ẩm (%)" },
+              { "id": "custom.lineStyle", "value": { "fill": "dot", "dash": [2, 6] } }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": ["lastNotNull", "mean", "max"]
+        },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    },
+    {
+      "id": 300,
+      "type": "row",
+      "title": "Nhóm 3: So sánh giữa các trạm & các quận",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 32 }
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Bảng so sánh và xếp hạng trạm",
+      "datasource": {
+        "type": "trino-datasource",
+        "uid": "trino-lakehouse"
+      },
+      "gridPos": { "h": 8, "w": 14, "x": 0, "y": 33 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "trino-datasource",
+            "uid": "trino-lakehouse"
+          },
+          "rawSQL": "SELECT aqi_rank AS \"Hạng\", station_id AS \"Trạm\", district_name AS \"Quận\", aqi_hour AS \"VN_AQI giờ\", aqi_category AS \"Mức\", dominant_pollutant AS \"Thông số chính\", aqi_trend AS \"Xu hướng\", nowcast_pm25 AS \"Nowcast PM2.5\", nowcast_pm10 AS \"Nowcast PM10\", avg_aqi_24h AS \"TB AQI 24h\", completeness_flag AS \"Đầy đủ\" FROM serving.aq.v_station_ranking WHERE station_id IN (${station:singlequote}) AND district_name IN (${district:singlequote}) AND completeness_flag IN (${completeness:singlequote}) AND aqi_category IN (${aqi_category:singlequote}) ORDER BY aqi_rank ASC",
+          "format": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": { "type": "auto" },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "VN_AQI giờ" },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": { "type": "color-text" }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "#00E400", "value": null },
+                    { "color": "#FFFF00", "value": 51 },
+                    { "color": "#FF7E00", "value": 101 },
+                    { "color": "#FF0000", "value": 151 },
+                    { "color": "#8F3F97", "value": 201 },
+                    { "color": "#7E0023", "value": 301 }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Xu hướng" },
+            "properties": [
+              { "id": "custom.cellOptions", "value": { "type": "color-text" } },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "INCREASING": { "color": "#FF7E00", "index": 0 },
+                      "STABLE": { "color": "#5794F2", "index": 1 },
+                      "DECREASING": { "color": "#56A64B", "index": 2 }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Đầy đủ" },
+            "properties": [
+              { "id": "custom.cellOptions", "value": { "type": "color-text" } },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "COMPLETE": { "color": "#56A64B", "index": 0 },
+                      "PARTIAL": { "color": "#EAB839", "index": 1 },
+                      "INSUFFICIENT": { "color": "#FF0000", "index": 2 }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "type": "bargauge",
+      "title": "So sánh VN_AQI giờ giữa 5 quận",
+      "datasource": {
+        "type": "trino-datasource",
+        "uid": "trino-lakehouse"
+      },
+      "gridPos": { "h": 8, "w": 10, "x": 14, "y": 33 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "trino-datasource",
+            "uid": "trino-lakehouse"
+          },
+          "rawSQL": "SELECT district_name, aqi_hour FROM serving.aq.v_district_latest_aqi WHERE district_name IN (${district:singlequote}) AND completeness_flag IN (${completeness:singlequote}) AND aqi_category IN (${aqi_category:singlequote}) ORDER BY aqi_hour DESC NULLS LAST",
+          "format": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 200,
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#00E400", "value": null },
+              { "color": "#FFFF00", "value": 51 },
+              { "color": "#FF7E00", "value": 101 },
+              { "color": "#FF0000", "value": 151 },
+              { "color": "#8F3F97", "value": 201 },
+              { "color": "#7E0023", "value": 301 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "valueMode": "color",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "/^aqi_hour$/",
+          "values": true
+        },
+        "showUnfilled": true
+      }
+    },
+    {
+      "id": 400,
+      "type": "row",
+      "title": "Nhóm 4: Chất lượng dữ liệu & Tình trạng vận hành pipeline",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 41 }
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Chất lượng dữ liệu theo quy tắc (Q1 - Q8 & Late)",
+      "datasource": {
+        "type": "trino-datasource",
+        "uid": "trino-lakehouse"
+      },
+      "gridPos": { "h": 8, "w": 9, "x": 0, "y": 42 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "trino-datasource",
+            "uid": "trino-lakehouse"
+          },
+          "rawSQL": "SELECT rule_code AS \"Mã quy tắc\", source_table AS \"Bảng nguồn\", violation_count AS \"Số vi phạm\", total_cleansed AS \"Tổng sạch\", ok_rows AS \"OK\", invalid_partial_rows AS \"INVALID_PARTIAL\", suspect_rows AS \"SUSPECT\" FROM serving.aq.v_data_quality_summary ORDER BY violation_count DESC",
+          "format": 1
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Trạng thái trạm, thời điểm gói tin cuối & độ trễ pipeline",
+      "datasource": {
+        "type": "trino-datasource",
+        "uid": "trino-lakehouse"
+      },
+      "gridPos": { "h": 8, "w": 15, "x": 9, "y": 42 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "trino-datasource",
+            "uid": "trino-lakehouse"
+          },
+          "rawSQL": "SELECT station_id AS \"Trạm\", district_name AS \"Quận\", station_status AS \"Trạng thái\", total_cleansed_rows AS \"Số bản ghi sạch\", last_ingest_time AS \"Gói tin cuối (UTC)\", minutes_since_last_ingest AS \"Phút từ gói cuối\", avg_ingest_latency_s AS \"Độ trễ thu nhận (s)\", hourly_e2e_latency_min AS \"Độ trễ AQI giờ (phút)\" FROM serving.aq.v_pipeline_health WHERE station_id IN (${station:singlequote}) AND district_name IN (${district:singlequote}) ORDER BY station_id",
+          "format": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": { "type": "auto" }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Trạng thái" },
+            "properties": [
+              { "id": "custom.cellOptions", "value": { "type": "color-text" } },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "ONLINE": { "color": "#56A64B", "index": 0 },
+                      "OFFLINE": { "color": "#F2495C", "index": 1 }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Nhật ký thực thi pipeline gần nhất (ops.pipeline_run_log)",
+      "datasource": {
+        "type": "trino-datasource",
+        "uid": "trino-lakehouse"
+      },
+      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 50 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "trino-datasource",
+            "uid": "trino-lakehouse"
+          },
+          "rawSQL": "SELECT pipeline_name AS \"Pipeline\", status AS \"Trạng thái\", rows_in AS \"Dòng vào\", rows_out AS \"Dòng ra\", rows_rejected AS \"Bị loại\", duration_ms AS \"Thời gian (ms)\", started_at AS \"Bắt đầu (UTC)\", message AS \"Ghi chú\" FROM serving.aq.v_ops_run_summary ORDER BY started_at DESC LIMIT 20",
+          "format": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": { "type": "auto" }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Trạng thái" },
+            "properties": [
+              { "id": "custom.cellOptions", "value": { "type": "color-text" } },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "SUCCESS": { "color": "#56A64B", "index": 0 },
+                      "SKIPPED": { "color": "#EAB839", "index": 1 },
+                      "FAILED": { "color": "#F2495C", "index": 2 }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

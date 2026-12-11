@@ -1,0 +1,226 @@
+{
+  "ok": true,
+  "trino": {
+    "ok": true,
+    "version": "476",
+    "starting": false,
+    "missing_required_tables": [],
+    "tables": {
+      "raw.telemetry": {
+        "registered": true,
+        "required": true,
+        "rows": 228489,
+        "query_ms": 206.0
+      },
+      "cleansed.telemetry": {
+        "registered": true,
+        "required": true,
+        "rows": 98820,
+        "query_ms": 354.87
+      },
+      "quarantine.telemetry_rejected": {
+        "registered": true,
+        "required": false,
+        "rows": 32166,
+        "query_ms": 40.34
+      },
+      "quarantine.telemetry_late": {
+        "registered": true,
+        "required": false,
+        "rows": 191008,
+        "query_ms": 54.66
+      },
+      "ref.dim_station": {
+        "registered": true,
+        "required": true,
+        "rows": 5,
+        "query_ms": 62.57
+      },
+      "ref.dim_district": {
+        "registered": true,
+        "required": true,
+        "rows": 5,
+        "query_ms": 49.94
+      },
+      "ref.dim_time": {
+        "registered": true,
+        "required": true,
+        "rows": 24,
+        "query_ms": 51.2
+      },
+      "ref.dim_date": {
+        "registered": true,
+        "required": true,
+        "rows": 1095,
+        "query_ms": 59.08
+      },
+      "ref.dim_aqi_breakpoint": {
+        "registered": true,
+        "required": true,
+        "rows": 56,
+        "query_ms": 70.18
+      },
+      "curated.fact_aq_hourly": {
+        "registered": true,
+        "required": true,
+        "rows": 143,
+        "query_ms": 57.87
+      },
+      "curated.agg_district_hourly": {
+        "registered": true,
+        "required": true,
+        "rows": 143,
+        "query_ms": 47.67
+      },
+      "curated.fact_aq_daily": {
+        "registered": true,
+        "required": true,
+        "rows": 20,
+        "query_ms": 54.07
+      },
+      "curated.agg_district_daily": {
+        "registered": true,
+        "required": true,
+        "rows": 20,
+        "query_ms": 157.18
+      },
+      "ops.pipeline_run_log": {
+        "registered": true,
+        "required": true,
+        "rows": 14,
+        "query_ms": 92.58
+      }
+    },
+    "empty_views": [],
+    "views": {
+      "v_station_latest_aqi": {
+        "rows": 5,
+        "query_ms": 309.48
+      },
+      "v_district_latest_aqi": {
+        "rows": 5,
+        "query_ms": 193.24
+      },
+      "v_hourly_aqi_trend": {
+        "rows": 143,
+        "query_ms": 171.84
+      },
+      "v_daily_aqi_trend": {
+        "rows": 20,
+        "query_ms": 178.6
+      },
+      "v_station_ranking": {
+        "rows": 5,
+        "query_ms": 392.37
+      },
+      "v_data_quality_summary": {
+        "rows": 7,
+        "query_ms": 373.21
+      },
+      "v_pipeline_health": {
+        "rows": 5,
+        "query_ms": 261.18
+      },
+      "v_ops_run_summary": {
+        "rows": 14,
+        "query_ms": 55.38
+      }
+    },
+    "latest_stations_count": 5,
+    "stations_with_coords": 5,
+    "stations_with_aqi": 5,
+    "latest_stations": [
+      {
+        "station_id": "ST01",
+        "district_name": "Cầu Giấy",
+        "lat": 21.0362,
+        "lon": 105.7906,
+        "aqi_hour": 96,
+        "aqi_category": "Trung bình",
+        "aqi_color": "Vàng",
+        "dominant_pollutant": "pm25"
+      },
+      {
+        "station_id": "ST02",
+        "district_name": "Hai Bà Trưng",
+        "lat": 21.0041,
+        "lon": 105.8438,
+        "aqi_hour": 88,
+        "aqi_category": "Trung bình",
+        "aqi_color": "Vàng",
+        "dominant_pollutant": "pm25"
+      },
+      {
+        "station_id": "ST03",
+        "district_name": "Hoàn Kiếm",
+        "lat": 21.0285,
+        "lon": 105.8542,
+        "aqi_hour": 123,
+        "aqi_category": "Kém",
+        "aqi_color": "Da cam",
+        "dominant_pollutant": "pm25"
+      },
+      {
+        "station_id": "ST04",
+        "district_name": "Đống Đa",
+        "lat": 21.018,
+        "lon": 105.829,
+        "aqi_hour": 109,
+        "aqi_category": "Kém",
+        "aqi_color": "Da cam",
+        "dominant_pollutant": "pm25"
+      },
+      {
+        "station_id": "ST05",
+        "district_name": "Tây Hồ",
+        "lat": 21.068,
+        "lon": 105.82,
+        "aqi_hour": 90,
+        "aqi_category": "Trung bình",
+        "aqi_color": "Vàng",
+        "dominant_pollutant": "pm25"
+      }
+    ],
+    "sample_query_ms": 124.12
+  },
+  "grafana": {
+    "ok": true,
+    "database": "ok",
+    "version": "11.6.0",
+    "datasource_uid": "trino-lakehouse",
+    "datasource_health": {
+      "message": "Data source is working",
+      "status": "OK"
+    },
+    "dashboard_uid": "lakehouse-aq-overview",
+    "dashboard_panels_count": 21,
+    "ds_query_rows": 5,
+    "ds_query_error": null,
+    "alert_rules_count": 3,
+    "alert_rule_uids": [
+      "aq-high-hourly-aqi",
+      "aq-station-offline-5m",
+      "aq-hourly-latency-high"
+    ],
+    "alert_eval_states": [
+      {
+        "name": "VN_AQI giờ vượt ngưỡng Kém (>= 101)",
+        "state": "firing",
+        "health": "ok",
+        "lastError": null
+      },
+      {
+        "name": "Trạm mất kết nối quá 5 phút",
+        "state": "firing",
+        "health": "ok",
+        "lastError": null
+      },
+      {
+        "name": "Độ trễ đầu-cuối AQI giờ vượt ngưỡng (> 20 phút)",
+        "state": "firing",
+        "health": "ok",
+        "lastError": null
+      }
+    ]
+  }
+}

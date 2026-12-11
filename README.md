@@ -14,7 +14,7 @@ Thư mục này chứa toàn bộ đồ án: mã nguồn, môi trường chạy,
 | 7 | Bronze: thu nhận từ Kafka, đối soát gói gửi và nhận | Hoàn thành | `src/ingestion/`, `config/bronze.yaml`, `scripts/ops/reconcile_bronze.py`, `docs/weekly/tuan07_tang_bronze.md`, `docs/result/tuan7/` |
 | 8 | Silver: làm sạch, khử trùng lặp, watermark | Hoàn thành | `src/silver/`, `config/silver.yaml`, `scripts/ops/verify_silver.py`, `docs/weekly/tuan08_tang_silver.md`, `docs/result/tuan8/` |
 | 9 | Gold: AQI, fact và dim, điều phối (MVP) | Hoàn thành | `src/gold/`, `config/gold.yaml`, `airflow/dags/`, `docker/airflow/`, `docs/weekly/tuan09_tang_gold.md`, `docs/result/tuan9/` |
-| 10 | Serving, dashboard, cảnh báo | Chưa bắt đầu | |
+| 10 | Serving, dashboard, cảnh báo | Hoàn thành | `src/serving/`, `config/serving.yaml`, `docker/trino/`, `docker/grafana/`, `scripts/ops/init_serving.py`, `scripts/ops/verify_serving.py`, `docs/weekly/tuan10_serving_trino_grafana.md`, `docs/result/tuan10/` |
 | 11 | Chất lượng dữ liệu, giám sát, kiểm thử | Chưa bắt đầu | |
 | 12–13 | Đánh giá khả năng mở rộng | Chưa bắt đầu | |
 | 14–15 | Hoàn thiện báo cáo | Chưa bắt đầu | |
@@ -30,13 +30,14 @@ Project2/
   docker-compose.yml         # mọi dịch vụ của hệ thống (thêm dịch vụ mới vào đây)
   .env.example               # mẫu biến môi trường; sao chép thành .env (không đưa .env lên Git)
   docker/                    # Dockerfile và cấu hình của từng dịch vụ
-    spark/  app/  mosquitto/  airflow/
-  config/                    # file cấu hình (simulator.yaml, bronze.yaml, silver.yaml, gold.yaml)
+    spark/  app/  mosquitto/  airflow/  trino/  grafana/
+  config/                    # file cấu hình (simulator.yaml, bronze.yaml, silver.yaml, gold.yaml, serving.yaml)
   src/                       # mã nguồn, mỗi thành phần một thư mục con
     simulator/  bridge/      # tuần 6
     ingestion/  lakehouse/   # tuần 7
     silver/                  # tuần 8
     gold/                    # tuần 9
+    serving/                 # tuần 10
   airflow/dags/              # 6 DAG điều phối batch (tuần 9)
   scripts/
     smoke/                   # kiểm tra tích hợp môi trường (tuần 5)
@@ -65,7 +66,7 @@ docker compose exec spark python scripts/smoke/smoke_3_mqtt.py
 docker compose run --rm --entrypoint python simulator -m pytest -q tests
 ```
 
-Truy cập: giao diện kho S3 `http://localhost:9001`, Spark UI `http://localhost:4040` (khi có job chạy).
+Truy cập: giao diện kho S3 `http://localhost:9001`, Spark UI `http://localhost:4040` (khi có job chạy), Airflow UI `http://localhost:8080`, Trino Web UI `http://localhost:8081`, Grafana Dashboard `http://localhost:3000`.
 
 ## 4. Cách bổ sung công việc của một tuần mới
 

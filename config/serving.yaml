@@ -1,0 +1,81 @@
+# Cấu hình lớp Serving: Trino SQL & Grafana Dashboard/Alerting (tuần 10).
+# Có thể ghi đè qua biến môi trường TRINO_HOST, TRINO_PORT, S3_BUCKET, GRAFANA_URL.
+
+trino:
+  host: trino
+  port: 8080
+  user: serving_admin
+  delta_catalog: delta
+  serving_catalog: serving
+  serving_schema: aq
+  s3_bucket: lakehouse
+
+grafana:
+  url: http://grafana:3000
+  user: admin
+  password: admin
+  datasource_uid: trino-lakehouse
+  dashboard_uid: lakehouse-aq-overview
+
+alerts:
+  aqi_unhealthy_threshold: 101
+  station_offline_minutes: 5
+  hourly_latency_minutes: 20
+
+tables:
+  - schema: raw
+    table: telemetry
+    path: raw/telemetry
+    required: true
+  - schema: cleansed
+    table: telemetry
+    path: cleansed/telemetry
+    required: true
+  - schema: quarantine
+    table: telemetry_rejected
+    path: quarantine/telemetry_rejected
+    required: false
+  - schema: quarantine
+    table: telemetry_late
+    path: quarantine/telemetry_late
+    required: false
+  - schema: ref
+    table: dim_station
+    path: ref/dim_station
+    required: true
+  - schema: ref
+    table: dim_district
+    path: ref/dim_district
+    required: true
+  - schema: ref
+    table: dim_time
+    path: ref/dim_time
+    required: true
+  - schema: ref
+    table: dim_date
+    path: ref/dim_date
+    required: true
+  - schema: ref
+    table: dim_aqi_breakpoint
+    path: ref/dim_aqi_breakpoint
+    required: true
+  - schema: curated
+    table: fact_aq_hourly
+    path: curated/fact_aq_hourly
+    required: true
+  - schema: curated
+    table: agg_district_hourly
+    path: curated/agg_district_hourly
+    required: true
+  - schema: curated
+    table: fact_aq_daily
+    path: curated/fact_aq_daily
+    required: true
+  - schema: curated
+    table: agg_district_daily
+    path: curated/agg_district_daily
+    required: true
+  - schema: ops
+    table: pipeline_run_log
+    path: ops/pipeline_run_log
+    required: true

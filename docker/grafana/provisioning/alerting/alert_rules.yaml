@@ -1,0 +1,157 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: lakehouse-aq-alerts
+    folder: Lakehouse Alerts
+    interval: 1m
+    rules:
+      - uid: aq-high-hourly-aqi
+        title: "VN_AQI giờ vượt ngưỡng Kém (>= 101)"
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasourceUid: trino-lakehouse
+            model:
+              refId: A
+              datasource:
+                type: trino-datasource
+                uid: trino-lakehouse
+              rawSQL: "SELECT station_id, CAST(aqi_hour AS DOUBLE) AS value FROM serving.aq.v_station_latest_aqi WHERE aqi_hour IS NOT NULL"
+              format: 1
+          - refId: B
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    params:
+                      - 100
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - B
+                  type: query
+        noDataState: OK
+        execErrState: Error
+        for: 1m
+        annotations:
+          summary: "Trạm {{ $labels.station_id }} đạt VN_AQI giờ = {{ $values.A.Value }} (>= 101)"
+          description: "Chỉ số VN_AQI giờ vượt ngưỡng Kém (101) theo Quyết định 1459/QĐ-TCMT."
+        labels:
+          system: lakehouse-aq
+          severity: warning
+          rule_group: air_quality
+
+      - uid: aq-station-offline-5m
+        title: "Trạm mất kết nối quá 5 phút"
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasourceUid: trino-lakehouse
+            model:
+              refId: A
+              datasource:
+                type: trino-datasource
+                uid: trino-lakehouse
+              rawSQL: "SELECT station_id, COALESCE(minutes_since_last_ingest, 9999.0) AS value FROM serving.aq.v_pipeline_health"
+              format: 1
+          - refId: B
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    params:
+                      - 5
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - B
+                  type: query
+        noDataState: Alerting
+        execErrState: Error
+        for: 1m
+        annotations:
+          summary: "Trạm {{ $labels.station_id }} không có gói tin mới trong {{ $values.A.Value }} phút (> 5 phút)"
+          description: "Thời gian từ gói tin cuối cùng ở tầng Silver vượt ngưỡng 5 phút."
+        labels:
+          system: lakehouse-aq
+          severity: critical
+          rule_group: pipeline_health
+
+      - uid: aq-hourly-latency-high
+        title: "Độ trễ đầu-cuối AQI giờ vượt ngưỡng (> 20 phút)"
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasourceUid: trino-lakehouse
+            model:
+              refId: A
+              datasource:
+                type: trino-datasource
+                uid: trino-lakehouse
+              rawSQL: "SELECT station_id, COALESCE(hourly_e2e_latency_min, 9999.0) AS value FROM serving.aq.v_pipeline_health"
+              format: 1
+          - refId: B
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    params:
+                      - 20
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - B
+                  type: query
+        noDataState: Alerting
+        execErrState: Error
+        for: 1m
+        annotations:
+          summary: "Độ trễ AQI giờ tại trạm {{ $labels.station_id }} là {{ $values.A.Value }} phút (> 20 phút)"
+          description: "Độ trễ đầu-cuối từ kết thúc cửa sổ giờ đến lúc hoàn thành tổng hợp tầng Gold vượt 20 phút."
+        labels:
+          system: lakehouse-aq
+          severity: warning
+          rule_group: pipeline_health

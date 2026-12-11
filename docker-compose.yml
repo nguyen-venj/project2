@@ -120,6 +120,11 @@ services:
       PYTHONPATH: /workspace/src
       SPARK_MASTER: "local[1]"
       SPARK_DRIVER_MEMORY: "768m"
+      TRINO_HOST: trino
+      TRINO_PORT: "8080"
+      GRAFANA_URL: http://grafana:3000
+      GRAFANA_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GRAFANA_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
     volumes:
       - ./scripts:/workspace/scripts
       - ./src:/workspace/src
@@ -127,6 +132,7 @@ services:
       - ./data:/workspace/data
       - ./tests:/workspace/tests
       - ./airflow:/workspace/airflow:ro
+      - ./docker:/workspace/docker:ro
       - ivy_cache:/root/.ivy2
     ports:
       - "4040:4040"   # Spark UI (khi có job đang chạy)
@@ -242,6 +248,7 @@ services:
       - ./config:/workspace/config
       - ./data:/workspace/data
       - ./tests:/workspace/tests
+      - ./docker:/workspace/docker:ro
     depends_on:
       mosquitto:
         condition: service_started
@@ -282,6 +289,66 @@ services:
       start_period: 45s
     restart: unless-stopped
 
+  # ---------- Tuần 10: Query engine SQL Trino (đọc Delta Lake trực tiếp trên SILO S3) ----------
+  trino:
+    image: ${TRINO_IMAGE:-trinodb/trino:476}
+    container_name: trino
+    ports:
+      - "8081:8080"   # Trino Web UI & REST API (cổng 8080 đã dùng cho Airflow)
+    environment:
+      S3_ACCESS_KEY: ${S3_USER}
+      S3_SECRET_KEY: ${S3_PASSWORD}
+      S3_BUCKET: ${S3_BUCKET}
+    volumes:
+      - ./docker/trino/etc/node.properties:/etc/trino/node.properties:ro
+      - ./docker/trino/etc/jvm.config:/etc/trino/jvm.config:ro
+      - ./docker/trino/etc/config.properties:/etc/trino/config.properties:ro
+      - ./docker/trino/etc/catalog/delta.properties:/etc/trino/catalog/delta.properties:ro
+      - ./docker/trino/etc/catalog/serving.properties:/etc/trino/catalog/serving.properties:ro
+    depends_on:
+      silo:
+        condition: service_started
+      s3-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/v1/info | grep -q '\"starting\":false'"]
+      interval: 10s
+      timeout: 10s
+      retries: 15
+      start_period: 30s
+    restart: unless-stopped
+
+  # ---------- Tuần 10: Dashboard và cảnh báo Grafana ----------
+  grafana:
+    image: lakehouse-aq-grafana:11.6.0
+    build: ./docker/grafana
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/air_quality_lakehouse.json
+      GF_UNIFIED_ALERTING_ENABLED: "true"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_SERVER_ROOT_URL: http://localhost:3000
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      trino:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:3000/api/health > /dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
 volumes:
   s3_data:
   mosquitto_data:
@@ -289,3 +356,4 @@ volumes:
   ivy_cache:
   airflow_data:
   airflow_logs:
+  grafana_data:
