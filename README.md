@@ -15,7 +15,7 @@ Thư mục này chứa toàn bộ đồ án: mã nguồn, môi trường chạy,
 | 8 | Silver: làm sạch, khử trùng lặp, watermark | Hoàn thành | `src/silver/`, `config/silver.yaml`, `scripts/ops/verify_silver.py`, `docs/weekly/tuan08_tang_silver.md`, `docs/result/tuan8/` |
 | 9 | Gold: AQI, fact và dim, điều phối (MVP) | Hoàn thành | `src/gold/`, `config/gold.yaml`, `airflow/dags/`, `docker/airflow/`, `docs/weekly/tuan09_tang_gold.md`, `docs/result/tuan9/` |
 | 10 | Serving, dashboard, cảnh báo | Hoàn thành | `src/serving/`, `config/serving.yaml`, `docker/trino/`, `docker/grafana/`, `scripts/ops/init_serving.py`, `scripts/ops/verify_serving.py`, `docs/weekly/tuan10_serving_trino_grafana.md`, `docs/result/tuan10/` |
-| 11 | Chất lượng dữ liệu, giám sát, kiểm thử | Chưa bắt đầu | |
+| 11 | Chất lượng dữ liệu, giám sát, kiểm thử | Hoàn thành | `src/quality/`, `config/dq.yaml`, `tests/test_quality.py`, `tests/test_bridge.py`, `tests/test_pipeline_e2e.py`, `docs/weekly/tuan11_chat_luong_giam_sat_kiem_thu.md`, `docs/result/tuan11/` |
 | 12–13 | Đánh giá khả năng mở rộng | Chưa bắt đầu | |
 | 14–15 | Hoàn thiện báo cáo | Chưa bắt đầu | |
 | 16 | Slide, demo, đóng gói | Chưa bắt đầu | |
@@ -31,14 +31,15 @@ Project2/
   .env.example               # mẫu biến môi trường; sao chép thành .env (không đưa .env lên Git)
   docker/                    # Dockerfile và cấu hình của từng dịch vụ
     spark/  app/  mosquitto/  airflow/  trino/  grafana/
-  config/                    # file cấu hình (simulator.yaml, bronze.yaml, silver.yaml, gold.yaml, serving.yaml)
+  config/                    # file cấu hình (simulator.yaml, bronze.yaml, silver.yaml, gold.yaml, serving.yaml, dq.yaml)
   src/                       # mã nguồn, mỗi thành phần một thư mục con
     simulator/  bridge/      # tuần 6
     ingestion/  lakehouse/   # tuần 7
     silver/                  # tuần 8
     gold/                    # tuần 9
     serving/                 # tuần 10
-  airflow/dags/              # 6 DAG điều phối batch (tuần 9)
+    quality/                 # tuần 11
+  airflow/dags/              # 7 DAG điều phối batch, kiểm tra DQ & giám sát (tuần 9, 11)
   scripts/
     smoke/                   # kiểm tra tích hợp môi trường (tuần 5)
     ops/                     # công cụ vận hành, đối soát (reconcile_kafka.py, reconcile_bronze.py, ...)

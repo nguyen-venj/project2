@@ -26,6 +26,14 @@ def _run_reconcile(**context):
     return run_in_spark(["python", "-u", "-c", py_script], pause_containers=("bronze", "silver"))
 
 
+def _run_dq_raw(**context):
+    conf = (context.get("dag_run") and context["dag_run"].conf) or {}
+    cmd = ["python", "-u", "scripts/ops/run_dq_checks.py", "--config", "config/dq.yaml", "--suites", "raw"]
+    if conf.get("sent_log"):
+        cmd.extend(["--sent-log", str(conf["sent_log"])])
+    return run_in_spark(cmd, pause_containers=("bronze", "silver"))
+
+
 with DAG(
     dag_id="dq_raw_reconcile",
     description="Đối soát số gói gửi từ simulator với bảng raw.telemetry mỗi giờ",
@@ -36,4 +44,6 @@ with DAG(
     default_args={"retries": 1, "retry_delay": timedelta(minutes=2)},
     tags=["lakehouse", "bronze", "dq"],
 ) as dag:
-    PythonOperator(task_id="reconcile_bronze", python_callable=_run_reconcile)
+    t_reconcile = PythonOperator(task_id="reconcile_bronze", python_callable=_run_reconcile)
+    t_dq_raw = PythonOperator(task_id="run_dq_raw", python_callable=_run_dq_raw)
+    t_reconcile >> t_dq_raw

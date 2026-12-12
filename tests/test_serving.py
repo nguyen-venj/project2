@@ -28,7 +28,7 @@ def test_load_serving_config_and_env_override(monkeypatch) -> None:
     cfg = load_serving_config(str(ROOT_DIR / "config" / "serving.yaml"))
     assert cfg.trino_host == "trino"
     assert cfg.trino_port == 8080
-    assert len(cfg.tables) == 14
+    assert len(cfg.tables) == 16
     assert cfg.aqi_unhealthy_threshold == 101
     assert cfg.station_offline_minutes == 5
     assert cfg.hourly_latency_minutes == 20
@@ -56,14 +56,17 @@ def test_sql_catalog_ddls_and_views() -> None:
 
     views = build_view_ddls(cfg)
     assert tuple(views.keys()) == SERVING_VIEW_NAMES
-    assert len(views) == 8
+    assert len(views) == 10
     assert "quarantine.telemetry_rejected" in views["v_data_quality_summary"]
     assert "quarantine.telemetry_late" in views["v_data_quality_summary"]
+    assert "ops.dq_results" in views["v_dq_results_latest"]
+    assert "ops.pipeline_metrics" in views["v_pipeline_metrics_latest"]
 
-    # Khi thiếu bảng quarantine tùy chọn, view v_data_quality_summary vẫn sinh SQL hợp lệ
+    # Khi thiếu bảng quarantine/ops tùy chọn, view vẫn sinh SQL hợp lệ
     views_no_q = build_view_ddls(cfg, registered_tables=["cleansed.telemetry"])
     assert "quarantine.telemetry_rejected" not in views_no_q["v_data_quality_summary"]
     assert "cleansed.telemetry" in views_no_q["v_data_quality_summary"]
+    assert "WHERE 1 = 0" in views_no_q["v_dq_results_latest"]
 
 
 def test_trino_client_pagination_and_error(monkeypatch) -> None:
@@ -152,7 +155,7 @@ def test_grafana_provisioning_files_valid() -> None:
     panel_types = {p.get("type") for p in dash.get("panels", [])}
     assert {"geomap", "stat", "timeseries", "table", "bargauge", "alertlist"}.issubset(panel_types)
     panel_ids = {p.get("id") for p in dash.get("panels", [])}
-    assert {101, 102, 103, 104, 105, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}.issubset(panel_ids)
+    assert {101, 102, 103, 104, 105, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14}.issubset(panel_ids)
 
     weather_panel = next(p for p in dash["panels"] if p.get("id") == 7)
     assert "VN_AQI" in weather_panel["targets"][0]["rawSQL"]
@@ -164,6 +167,12 @@ def test_grafana_provisioning_files_valid() -> None:
     alerts = yaml.safe_load((gf_dir / "provisioning" / "alerting" / "alert_rules.yaml").read_text(encoding="utf-8"))
     if alerts.get("groups"):
         rules = alerts["groups"][0]["rules"]
-        assert len(rules) == 3
+        assert len(rules) == 5
         uids = {r["uid"] for r in rules}
-        assert uids == {"aq-high-hourly-aqi", "aq-station-offline-5m", "aq-hourly-latency-high"}
+        assert uids == {
+            "aq-high-hourly-aqi",
+            "aq-station-offline-5m",
+            "aq-hourly-latency-high",
+            "aq-dq-critical-failure",
+            "aq-small-files-high",
+        }

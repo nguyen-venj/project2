@@ -27,6 +27,13 @@ def _run_validate(**context):
     return run_in_spark(cmd, pause_containers=("bronze", "silver"))
 
 
+def _run_dq_cleansed(**_context):
+    return run_in_spark(
+        ["python", "-u", "scripts/ops/run_dq_checks.py", "--config", "config/dq.yaml", "--suites", "cleansed"],
+        pause_containers=("bronze", "silver"),
+    )
+
+
 with DAG(
     dag_id="cleansed_validate_batch",
     description="Chạy quy tắc Q7 (spike) và Q8 (stuck) cho tầng Silver",
@@ -37,4 +44,6 @@ with DAG(
     default_args={"retries": 1, "retry_delay": timedelta(minutes=2)},
     tags=["lakehouse", "silver", "dq"],
 ) as dag:
-    PythonOperator(task_id="validate_q7_q8", python_callable=_run_validate)
+    t_validate = PythonOperator(task_id="validate_q7_q8", python_callable=_run_validate)
+    t_dq_cleansed = PythonOperator(task_id="run_dq_cleansed", python_callable=_run_dq_cleansed)
+    t_validate >> t_dq_cleansed

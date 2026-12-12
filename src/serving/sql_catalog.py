@@ -14,6 +14,8 @@ SERVING_VIEW_NAMES = (
     "v_data_quality_summary",
     "v_pipeline_health",
     "v_ops_run_summary",
+    "v_dq_results_latest",
+    "v_pipeline_metrics_latest",
 )
 
 
@@ -514,6 +516,130 @@ SELECT
     message,
     run_date
 FROM {d}.ops.pipeline_run_log
+""".strip()
+
+    # 9. Kết quả kiểm tra chất lượng dữ liệu mới nhất theo từng (suite_name, rule_id)
+    if "ops.dq_results" in reg:
+        views["v_dq_results_latest"] = f"""
+CREATE OR REPLACE VIEW {s}.v_dq_results_latest AS
+WITH ranked AS (
+    SELECT
+        dq_run_id,
+        suite_name,
+        zone,
+        table_name,
+        rule_id,
+        rule_name,
+        expectation_type,
+        severity,
+        passed,
+        observed_value,
+        threshold_desc,
+        failed_count,
+        total_count,
+        details_json,
+        CAST(evaluated_at AS TIMESTAMP WITH TIME ZONE) AS evaluated_at,
+        run_date,
+        ROW_NUMBER() OVER (
+            PARTITION BY suite_name, rule_id
+            ORDER BY evaluated_at DESC
+        ) AS rn
+    FROM {d}.ops.dq_results
+)
+SELECT
+    dq_run_id,
+    suite_name,
+    zone,
+    table_name,
+    rule_id,
+    rule_name,
+    expectation_type,
+    severity,
+    passed,
+    observed_value,
+    threshold_desc,
+    failed_count,
+    total_count,
+    details_json,
+    evaluated_at,
+    run_date
+FROM ranked
+WHERE rn = 1
+""".strip()
+    else:
+        views["v_dq_results_latest"] = f"""
+CREATE OR REPLACE VIEW {s}.v_dq_results_latest AS
+SELECT
+    CAST(NULL AS VARCHAR) AS dq_run_id,
+    CAST(NULL AS VARCHAR) AS suite_name,
+    CAST(NULL AS VARCHAR) AS zone,
+    CAST(NULL AS VARCHAR) AS table_name,
+    CAST(NULL AS VARCHAR) AS rule_id,
+    CAST(NULL AS VARCHAR) AS rule_name,
+    CAST(NULL AS VARCHAR) AS expectation_type,
+    CAST(NULL AS VARCHAR) AS severity,
+    CAST(NULL AS BOOLEAN) AS passed,
+    CAST(NULL AS VARCHAR) AS observed_value,
+    CAST(NULL AS VARCHAR) AS threshold_desc,
+    CAST(NULL AS BIGINT) AS failed_count,
+    CAST(NULL AS BIGINT) AS total_count,
+    CAST(NULL AS VARCHAR) AS details_json,
+    CAST(NULL AS TIMESTAMP WITH TIME ZONE) AS evaluated_at,
+    CAST(NULL AS DATE) AS run_date
+WHERE 1 = 0
+""".strip()
+
+    # 10. Chỉ số giám sát pipeline & lưu trữ bảng Delta mới nhất
+    if "ops.pipeline_metrics" in reg:
+        views["v_pipeline_metrics_latest"] = f"""
+CREATE OR REPLACE VIEW {s}.v_pipeline_metrics_latest AS
+WITH ranked AS (
+    SELECT
+        snapshot_id,
+        metric_group,
+        entity_name,
+        metric_name,
+        metric_value,
+        unit,
+        status,
+        details_json,
+        CAST(collected_at AS TIMESTAMP WITH TIME ZONE) AS collected_at,
+        metric_date,
+        ROW_NUMBER() OVER (
+            PARTITION BY metric_group, entity_name, metric_name
+            ORDER BY collected_at DESC
+        ) AS rn
+    FROM {d}.ops.pipeline_metrics
+)
+SELECT
+    snapshot_id,
+    metric_group,
+    entity_name,
+    metric_name,
+    metric_value,
+    unit,
+    status,
+    details_json,
+    collected_at,
+    metric_date
+FROM ranked
+WHERE rn = 1
+""".strip()
+    else:
+        views["v_pipeline_metrics_latest"] = f"""
+CREATE OR REPLACE VIEW {s}.v_pipeline_metrics_latest AS
+SELECT
+    CAST(NULL AS VARCHAR) AS snapshot_id,
+    CAST(NULL AS VARCHAR) AS metric_group,
+    CAST(NULL AS VARCHAR) AS entity_name,
+    CAST(NULL AS VARCHAR) AS metric_name,
+    CAST(NULL AS DOUBLE) AS metric_value,
+    CAST(NULL AS VARCHAR) AS unit,
+    CAST(NULL AS VARCHAR) AS status,
+    CAST(NULL AS VARCHAR) AS details_json,
+    CAST(NULL AS TIMESTAMP WITH TIME ZONE) AS collected_at,
+    CAST(NULL AS DATE) AS metric_date
+WHERE 1 = 0
 """.strip()
 
     return views

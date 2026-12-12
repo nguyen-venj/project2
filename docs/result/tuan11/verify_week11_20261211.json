@@ -1,0 +1,2619 @@
+{
+  "ok": true,
+  "verified_at": "2026-12-11T16:40:33.348876+00:00",
+  "dq": {
+    "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+    "ok": true,
+    "suites": [
+      "raw",
+      "reference",
+      "cleansed",
+      "curated"
+    ],
+    "total_rules": 28,
+    "passed_rules": 28,
+    "failed_critical": 0,
+    "failed_warning": 0,
+    "by_suite": {
+      "raw_suite": {
+        "zone": "Raw",
+        "total": 6,
+        "passed": 6,
+        "failed_critical": 0,
+        "failed_warning": 0
+      },
+      "reference_suite": {
+        "zone": "Reference",
+        "total": 5,
+        "passed": 5,
+        "failed_critical": 0,
+        "failed_warning": 0
+      },
+      "cleansed_suite": {
+        "zone": "Cleansed",
+        "total": 8,
+        "passed": 8,
+        "failed_critical": 0,
+        "failed_warning": 0
+      },
+      "curated_suite": {
+        "zone": "Curated",
+        "total": 9,
+        "passed": 9,
+        "failed_critical": 0,
+        "failed_warning": 0
+      }
+    },
+    "results": [
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "raw_suite",
+        "zone": "Raw",
+        "table_name": "raw.telemetry",
+        "rule_id": "RAW_01",
+        "rule_name": "Kiểm tra đầy đủ 8 cột chuẩn Bronze",
+        "expectation_type": "expect_table_columns_to_match_set",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "present=8, missing=[]",
+        "threshold_desc": "Đủ 8 cột BRONZE_COLUMNS",
+        "failed_count": 0,
+        "total_count": 8,
+        "details": {
+          "missing_columns": [],
+          "actual_columns": [
+            "payload_raw",
+            "source_stream",
+            "source_partition",
+            "source_offset",
+            "source_key",
+            "source_timestamp",
+            "ingest_time",
+            "ingest_date"
+          ]
+        },
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "raw_suite",
+        "zone": "Raw",
+        "table_name": "raw.telemetry",
+        "rule_id": "RAW_02",
+        "rule_name": "Bảng raw.telemetry có dữ liệu",
+        "expectation_type": "expect_table_row_count_to_be_between",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "228489",
+        "threshold_desc": ">= 1 bản ghi",
+        "failed_count": 0,
+        "total_count": 228489,
+        "details": {},
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "raw_suite",
+        "zone": "Raw",
+        "table_name": "raw.telemetry",
+        "rule_id": "RAW_03",
+        "rule_name": "Không NULL 6 cột metadata bắt buộc",
+        "expectation_type": "expect_column_values_to_not_be_null",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "0",
+        "threshold_desc": "0 dòng có NULL metadata",
+        "failed_count": 0,
+        "total_count": 228489,
+        "details": {
+          "payload_raw": 0,
+          "source_stream": 0,
+          "source_partition": 0,
+          "source_offset": 0,
+          "ingest_time": 0,
+          "ingest_date": 0
+        },
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "raw_suite",
+        "zone": "Raw",
+        "table_name": "raw.telemetry",
+        "rule_id": "RAW_04",
+        "rule_name": "Duy nhất khóa tự nhiên theo ngày (ingest_date, stream, partition, offset)",
+        "expectation_type": "expect_compound_columns_to_be_unique",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "0",
+        "threshold_desc": "0 bản ghi trùng khóa tự nhiên trong cùng ingest_date",
+        "failed_count": 0,
+        "total_count": 228489,
+        "details": {
+          "distinct_within_day": 228489,
+          "distinct_global": 206013,
+          "cross_date_offset_reuse": 22476
+        },
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "raw_suite",
+        "zone": "Raw",
+        "table_name": "raw.telemetry",
+        "rule_id": "RAW_05",
+        "rule_name": "Tỉ lệ payload phân tích được JSON có packet_id",
+        "expectation_type": "expect_column_json_parseable_rate_to_be_between",
+        "severity": "WARNING",
+        "passed": true,
+        "observed_value": "100.0%",
+        "threshold_desc": ">= 95.0%",
+        "failed_count": 0,
+        "total_count": 228489,
+        "details": {
+          "json_ok_rows": 228489,
+          "json_bad_rows": 0
+        },
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "raw_suite",
+        "zone": "Raw",
+        "table_name": "raw.telemetry",
+        "rule_id": "RAW_06",
+        "rule_name": "Đối soát không mất gói so với sent_log",
+        "expectation_type": "expect_reconciliation_zero_missing_packets",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "missing=0, diff_tx=100819",
+        "threshold_desc": "missing_count == 0 và diff_transmissions >= 0",
+        "failed_count": 0,
+        "total_count": 93600,
+        "details": {
+          "sent_log": "data/sent_log/sent_20261209T090505Z.jsonl",
+          "sent_unique_packets": 93600,
+          "bronze_unique_packets_for_run": 93600,
+          "sent_transmissions": 95504,
+          "bronze_rows_for_run": 196323
+        },
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "reference_suite",
+        "zone": "Reference",
+        "table_name": "ref.dim_station",
+        "rule_id": "REF_01",
+        "rule_name": "Toàn vẹn ref.dim_station (>= 5 trạm, tọa độ Hà Nội)",
+        "expectation_type": "expect_table_row_count_to_be_between",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "active=5, dups=0, bad=0",
+        "threshold_desc": "active >= 5, dups == 0, tọa độ trong khung Hà Nội",
+        "failed_count": 0,
+        "total_count": 5,
+        "details": {
+          "active_stations": 5,
+          "duplicate_keys": 0,
+          "invalid_rows": 0
+        },
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "reference_suite",
+        "zone": "Reference",
+        "table_name": "ref.dim_district",
+        "rule_id": "REF_02",
+        "rule_name": "Toàn vẹn ref.dim_district (>= 5 quận)",
+        "expectation_type": "expect_table_row_count_to_be_between",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "rows=5, dups=0, bad=0",
+        "threshold_desc": ">= 5 quận, dups == 0, 0 NULL",
+        "failed_count": 0,
+        "total_count": 5,
+        "details": {},
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "reference_suite",
+        "zone": "Reference",
+        "table_name": "ref.dim_time",
+        "rule_id": "REF_03",
+        "rule_name": "Đủ 24 khung giờ ref.dim_time (01:00..00:00)",
+        "expectation_type": "expect_table_row_count_to_equal",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "rows=24, distinct=24, bad=0",
+        "threshold_desc": "Đúng 24 dòng và 24 time_key duy nhất (1..24)",
+        "failed_count": 0,
+        "total_count": 24,
+        "details": {},
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "reference_suite",
+        "zone": "Reference",
+        "table_name": "ref.dim_date",
+        "rule_id": "REF_04",
+        "rule_name": "Độ phủ bảng ngày ref.dim_date (>= 365 ngày)",
+        "expectation_type": "expect_table_row_count_to_be_between",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "rows=1095, dups=0, bad=0",
+        "threshold_desc": ">= 365 ngày, dups == 0, 0 NULL",
+        "failed_count": 0,
+        "total_count": 1095,
+        "details": {},
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "reference_suite",
+        "zone": "Reference",
+        "table_name": "ref.dim_aqi_breakpoint",
+        "rule_id": "REF_05",
+        "rule_name": "Đủ 56 ngưỡng chuẩn VN_AQI QĐ 1459/QĐ-TCMT",
+        "expectation_type": "expect_table_row_count_to_equal",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "rows=56, bad=0",
+        "threshold_desc": "Đúng 56 dòng chuẩn VN_AQI và 0 NULL khóa",
+        "failed_count": 0,
+        "total_count": 56,
+        "details": {},
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "cleansed_suite",
+        "zone": "Cleansed",
+        "table_name": "cleansed.telemetry",
+        "rule_id": "CLN_01",
+        "rule_name": "Kiểm tra schema chuẩn Silver",
+        "expectation_type": "expect_table_columns_to_match_set",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "present=25, missing=[]",
+        "threshold_desc": "Đủ cột CLEANSED_COLUMNS",
+        "failed_count": 0,
+        "total_count": 25,
+        "details": {
+          "missing_columns": []
+        },
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "cleansed_suite",
+        "zone": "Cleansed",
+        "table_name": "cleansed.telemetry",
+        "rule_id": "CLN_02",
+        "rule_name": "Không NULL các cột khóa Silver",
+        "expectation_type": "expect_column_values_to_not_be_null",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "0",
+        "threshold_desc": "0 dòng NULL khóa",
+        "failed_count": 0,
+        "total_count": 98820,
+        "details": {},
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "cleansed_suite",
+        "zone": "Cleansed",
+        "table_name": "cleansed.telemetry",
+        "rule_id": "CLN_03",
+        "rule_name": "Duy nhất khóa nghiệp vụ (station_id, event_time)",
+        "expectation_type": "expect_compound_columns_to_be_unique",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "total=98820, dups=0",
+        "threshold_desc": "total > 0 và 0 bản ghi trùng khóa",
+        "failed_count": 0,
+        "total_count": 98820,
+        "details": {
+          "distinct_business_keys": 98820
+        },
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "cleansed_suite",
+        "zone": "Cleansed",
+        "table_name": "cleansed.telemetry",
+        "rule_id": "CLN_04",
+        "rule_name": "100% station_id thuộc dim_station đang hiệu lực (Q3)",
+        "expectation_type": "expect_column_values_to_be_in_set",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "0",
+        "threshold_desc": "0 mã trạm lạ trong Cleansed",
+        "failed_count": 0,
+        "total_count": 98820,
+        "details": {
+          "valid_stations": [
+            "ST01",
+            "ST02",
+            "ST03",
+            "ST04",
+            "ST05"
+          ]
+        },
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "cleansed_suite",
+        "zone": "Cleansed",
+        "table_name": "cleansed.telemetry",
+        "rule_id": "CLN_05",
+        "rule_name": "quality_flag thuộc tập chuẩn (OK/INVALID_PARTIAL/SUSPECT)",
+        "expectation_type": "expect_column_values_to_be_in_set",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "0",
+        "threshold_desc": "0 cờ chất lượng sai",
+        "failed_count": 0,
+        "total_count": 98820,
+        "details": {
+          "OK": 85190,
+          "INVALID_PARTIAL": 203,
+          "SUSPECT": 13427
+        },
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "cleansed_suite",
+        "zone": "Cleansed",
+        "table_name": "cleansed.telemetry",
+        "rule_id": "CLN_06",
+        "rule_name": "Không rò rỉ giá trị đo ngoài miền vật lý (Q5)",
+        "expectation_type": "expect_column_values_to_be_between",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "0",
+        "threshold_desc": "0 giá trị đo ngoài physical_bounds",
+        "failed_count": 0,
+        "total_count": 98820,
+        "details": {},
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "cleansed_suite",
+        "zone": "Cleansed",
+        "table_name": "cleansed.telemetry",
+        "rule_id": "CLN_07",
+        "rule_name": "Tỉ lệ dữ liệu sạch đủ chuẩn tính VN_AQI",
+        "expectation_type": "expect_quality_ok_ratio_to_be_between",
+        "severity": "WARNING",
+        "passed": true,
+        "observed_value": "eligible=86.41%, ok=86.21%",
+        "threshold_desc": "eligible >= 80.0% và ok >= 70.0%",
+        "failed_count": 13427,
+        "total_count": 98820,
+        "details": {
+          "ok_pct": 86.21,
+          "aqi_eligible_pct": 86.41,
+          "rules_q1_q8": {
+            "Q4": 4500,
+            "Q5": 224,
+            "Q6": 993,
+            "Q7": 541,
+            "Q8": 8451,
+            "Q3": 32166
+          },
+          "rejected_total": 32166,
+          "late_total": 191008
+        },
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "cleansed_suite",
+        "zone": "Cleansed",
+        "table_name": "quarantine.*",
+        "rule_id": "CLN_08",
+        "rule_name": "Toàn vẹn truy vết bảng Quarantine (rejected & late)",
+        "expectation_type": "expect_quarantine_traceability_valid",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "rejected=32166 (err=0), late=191008 (err=0)",
+        "threshold_desc": "0 bản ghi Quarantine thiếu khóa truy vết hoặc sai mã Q1 - Q3",
+        "failed_count": 0,
+        "total_count": 223174,
+        "details": {
+          "rejected_total": 32166,
+          "rejected_errors": 0,
+          "late_total": 191008,
+          "late_errors": 0
+        },
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "curated_suite",
+        "zone": "Curated",
+        "table_name": "curated.fact_aq_hourly",
+        "rule_id": "CUR_01",
+        "rule_name": "Duy nhất khóa (hour_key, station_key, aqi_standard_key)",
+        "expectation_type": "expect_compound_columns_to_be_unique",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "total=143, dups=0",
+        "threshold_desc": "total >= 1 và 0 trùng khóa",
+        "failed_count": 0,
+        "total_count": 143,
+        "details": {},
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "curated_suite",
+        "zone": "Curated",
+        "table_name": "curated.fact_aq_hourly",
+        "rule_id": "CUR_02",
+        "rule_name": "Nhất quán VN_AQI giờ (max sub-AQI, bắt buộc có bụi, màu QĐ 1459)",
+        "expectation_type": "expect_custom_vn_aqi_hourly_consistency",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "0",
+        "threshold_desc": "0 lỗi nhất quán VN_AQI giờ",
+        "failed_count": 0,
+        "total_count": 143,
+        "details": {
+          "valid_aqi_rows": 121
+        },
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "curated_suite",
+        "zone": "Curated",
+        "table_name": "curated.fact_aq_hourly",
+        "rule_id": "CUR_03",
+        "rule_name": "Hợp lệ completeness_flag và sample_count >= 0",
+        "expectation_type": "expect_column_values_to_be_in_set",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "0",
+        "threshold_desc": "0 dòng sai completeness_flag hoặc sample_count < 0",
+        "failed_count": 0,
+        "total_count": 143,
+        "details": {
+          "PARTIAL": 3,
+          "COMPLETE": 118,
+          "INSUFFICIENT": 22
+        },
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "curated_suite",
+        "zone": "Curated",
+        "table_name": "curated.fact_aq_hourly",
+        "rule_id": "CUR_04",
+        "rule_name": "Tỉ lệ cửa sổ giờ có VN_AQI hợp lệ",
+        "expectation_type": "expect_completeness_rate_to_be_between",
+        "severity": "WARNING",
+        "passed": true,
+        "observed_value": "84.62%",
+        "threshold_desc": ">= 50.0%",
+        "failed_count": 22,
+        "total_count": 143,
+        "details": {
+          "completeness_counts": {
+            "PARTIAL": 3,
+            "COMPLETE": 118,
+            "INSUFFICIENT": 22
+          }
+        },
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "curated_suite",
+        "zone": "Curated",
+        "table_name": "curated.agg_district_hourly",
+        "rule_id": "CUR_05",
+        "rule_name": "Duy nhất khóa và nhất quán VN_AQI agg_district_hourly",
+        "expectation_type": "expect_compound_columns_to_be_unique",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "total=143, dups=0, aqi_errs=0",
+        "threshold_desc": "total >= 1, 0 trùng khóa và 0 lỗi VN_AQI",
+        "failed_count": 0,
+        "total_count": 143,
+        "details": {},
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "curated_suite",
+        "zone": "Curated",
+        "table_name": "curated.fact_aq_daily",
+        "rule_id": "CUR_06",
+        "rule_name": "Duy nhất khóa (date_key, station_key, aqi_standard_key)",
+        "expectation_type": "expect_compound_columns_to_be_unique",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "total=20, dups=0",
+        "threshold_desc": "total >= 1 và 0 trùng khóa ngày",
+        "failed_count": 0,
+        "total_count": 20,
+        "details": {},
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "curated_suite",
+        "zone": "Curated",
+        "table_name": "curated.fact_aq_daily",
+        "rule_id": "CUR_07",
+        "rule_name": "Nhất quán VN_AQI ngày (bụi 24h, O3 8h > 400 => NULL, màu QĐ 1459)",
+        "expectation_type": "expect_custom_vn_aqi_daily_consistency",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "0",
+        "threshold_desc": "0 lỗi nhất quán VN_AQI ngày",
+        "failed_count": 0,
+        "total_count": 20,
+        "details": {
+          "valid_aqi_rows": 5
+        },
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "curated_suite",
+        "zone": "Curated",
+        "table_name": "curated.agg_district_daily",
+        "rule_id": "CUR_08",
+        "rule_name": "Duy nhất khóa và nhất quán VN_AQI agg_district_daily",
+        "expectation_type": "expect_compound_columns_to_be_unique",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "total=20, dups=0, aqi_errs=0",
+        "threshold_desc": "total >= 1, 0 trùng khóa và 0 lỗi VN_AQI",
+        "failed_count": 0,
+        "total_count": 20,
+        "details": {},
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      },
+      {
+        "dq_run_id": "b1be45e0-52be-4b81-9fa3-1a5b704baedd",
+        "suite_name": "curated_suite",
+        "zone": "Curated",
+        "table_name": "curated.*",
+        "rule_id": "CUR_09",
+        "rule_name": "Toàn vẹn tham chiếu station_key và district_key với vùng Reference",
+        "expectation_type": "expect_referential_integrity",
+        "severity": "CRITICAL",
+        "passed": true,
+        "observed_value": "0",
+        "threshold_desc": "0 khóa ngoại mồ côi",
+        "failed_count": 0,
+        "total_count": 326,
+        "details": {
+          "fact_aq_hourly": 0,
+          "fact_aq_daily": 0,
+          "agg_district_hourly": 0,
+          "agg_district_daily": 0
+        },
+        "evaluated_at": "2026-12-11T15:30:52.651008+00:00"
+      }
+    ]
+  },
+  "monitoring": {
+    "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+    "collected_at": "2026-12-11T16:34:57.209543+00:00",
+    "metrics_count": 135,
+    "groups_present": [
+      "completeness",
+      "error_rate",
+      "kafka_lag",
+      "latency",
+      "station_health",
+      "table_storage",
+      "throughput"
+    ],
+    "error_summary": {
+      "Q4": 4500,
+      "Q5": 224,
+      "Q6": 993,
+      "Q7": 541,
+      "Q8": 8451,
+      "Q3": 32166,
+      "LATE_WATERMARK": 191008
+    },
+    "storage_summary": {
+      "raw.telemetry": {
+        "num_files": 60,
+        "size_bytes": 22912489,
+        "avg_file_size_kb": 372.92,
+        "freshness_minutes": 2917.85
+      },
+      "cleansed.telemetry": {
+        "num_files": 25,
+        "size_bytes": 6601126,
+        "avg_file_size_kb": 257.86,
+        "freshness_minutes": 2922.05
+      },
+      "quarantine.telemetry_rejected": {
+        "num_files": 2,
+        "size_bytes": 2688525,
+        "avg_file_size_kb": 1312.76,
+        "freshness_minutes": 2935.52
+      },
+      "quarantine.telemetry_late": {
+        "num_files": 1,
+        "size_bytes": 26376029,
+        "avg_file_size_kb": 25757.84,
+        "freshness_minutes": 2917.65
+      },
+      "ref.dim_station": {
+        "num_files": 2,
+        "size_bytes": 7468,
+        "avg_file_size_kb": 3.65,
+        "freshness_minutes": 7497.15
+      },
+      "ref.dim_district": {
+        "num_files": 2,
+        "size_bytes": 2301,
+        "avg_file_size_kb": 1.12,
+        "freshness_minutes": 7497.14
+      },
+      "ref.dim_time": {
+        "num_files": 2,
+        "size_bytes": 4816,
+        "avg_file_size_kb": 2.35,
+        "freshness_minutes": 7497.1
+      },
+      "ref.dim_date": {
+        "num_files": 2,
+        "size_bytes": 16226,
+        "avg_file_size_kb": 7.92,
+        "freshness_minutes": 7497.0
+      },
+      "ref.dim_aqi_breakpoint": {
+        "num_files": 2,
+        "size_bytes": 6408,
+        "avg_file_size_kb": 3.13,
+        "freshness_minutes": 7495.79
+      },
+      "curated.fact_aq_hourly": {
+        "num_files": 4,
+        "size_bytes": 84023,
+        "avg_file_size_kb": 20.51,
+        "freshness_minutes": 2919.5
+      },
+      "curated.agg_district_hourly": {
+        "num_files": 4,
+        "size_bytes": 66609,
+        "avg_file_size_kb": 16.26,
+        "freshness_minutes": 2919.42
+      },
+      "curated.fact_aq_daily": {
+        "num_files": 4,
+        "size_bytes": 54690,
+        "avg_file_size_kb": 13.35,
+        "freshness_minutes": 2918.65
+      },
+      "curated.agg_district_daily": {
+        "num_files": 4,
+        "size_bytes": 55026,
+        "avg_file_size_kb": 13.43,
+        "freshness_minutes": 2918.52
+      },
+      "ops.pipeline_run_log": {
+        "num_files": 9,
+        "size_bytes": 45399,
+        "avg_file_size_kb": 4.93,
+        "freshness_minutes": 8.72
+      },
+      "ops.dq_results": {
+        "num_files": 5,
+        "size_bytes": 48785,
+        "avg_file_size_kb": 9.53,
+        "freshness_minutes": 23.65
+      },
+      "ops.pipeline_metrics": {
+        "num_files": 2,
+        "size_bytes": 12303,
+        "avg_file_size_kb": 6.01,
+        "freshness_minutes": 8.8
+      }
+    },
+    "metrics": [
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "kafka_lag",
+        "entity_name": "partition_0",
+        "metric_name": "partition_lag_messages",
+        "metric_value": 0.0,
+        "unit": "messages",
+        "status": "OK",
+        "details": {
+          "low": 0,
+          "high": 76368,
+          "bronze_max": 76367,
+          "lag": 0
+        },
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "kafka_lag",
+        "entity_name": "partition_1",
+        "metric_name": "partition_lag_messages",
+        "metric_value": 0.0,
+        "unit": "messages",
+        "status": "OK",
+        "details": {
+          "low": 0,
+          "high": 38224,
+          "bronze_max": 38223,
+          "lag": 0
+        },
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "kafka_lag",
+        "entity_name": "partition_2",
+        "metric_name": "partition_lag_messages",
+        "metric_value": 0.0,
+        "unit": "messages",
+        "status": "OK",
+        "details": {
+          "low": 0,
+          "high": 76416,
+          "bronze_max": 76415,
+          "lag": 0
+        },
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "kafka_lag",
+        "entity_name": "partition_3",
+        "metric_name": "partition_lag_messages",
+        "metric_value": 0.0,
+        "unit": "messages",
+        "status": "OK",
+        "details": {
+          "low": 0,
+          "high": 0,
+          "bronze_max": 7957,
+          "lag": 0
+        },
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "kafka_lag",
+        "entity_name": "partition_4",
+        "metric_name": "partition_lag_messages",
+        "metric_value": 0.0,
+        "unit": "messages",
+        "status": "OK",
+        "details": {
+          "low": 0,
+          "high": 0,
+          "bronze_max": 7046,
+          "lag": 0
+        },
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "kafka_lag",
+        "entity_name": "aq.telemetry.raw",
+        "metric_name": "total_kafka_lag_messages",
+        "metric_value": 0.0,
+        "unit": "messages",
+        "status": "OK",
+        "details": {
+          "p0": {
+            "low": 0,
+            "high": 76368,
+            "bronze_max": 76367,
+            "lag": 0
+          },
+          "p1": {
+            "low": 0,
+            "high": 38224,
+            "bronze_max": 38223,
+            "lag": 0
+          },
+          "p2": {
+            "low": 0,
+            "high": 76416,
+            "bronze_max": 76415,
+            "lag": 0
+          },
+          "p3": {
+            "low": 0,
+            "high": 0,
+            "bronze_max": 7957,
+            "lag": 0
+          },
+          "p4": {
+            "low": 0,
+            "high": 0,
+            "bronze_max": 7046,
+            "lag": 0
+          }
+        },
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "throughput",
+        "entity_name": "raw.telemetry",
+        "metric_name": "rows_total",
+        "metric_value": 228489.0,
+        "unit": "rows",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "throughput",
+        "entity_name": "raw.telemetry",
+        "metric_name": "rows_last_15m",
+        "metric_value": 0.0,
+        "unit": "rows",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "throughput",
+        "entity_name": "raw.telemetry",
+        "metric_name": "rows_per_min_15m",
+        "metric_value": 0.0,
+        "unit": "rows/min",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "throughput",
+        "entity_name": "cleansed.telemetry",
+        "metric_name": "rows_total",
+        "metric_value": 98820.0,
+        "unit": "rows",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "throughput",
+        "entity_name": "cleansed.telemetry",
+        "metric_name": "rows_last_15m",
+        "metric_value": 0.0,
+        "unit": "rows",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "throughput",
+        "entity_name": "cleansed.telemetry",
+        "metric_name": "rows_per_min_15m",
+        "metric_value": 0.0,
+        "unit": "rows/min",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "throughput",
+        "entity_name": "quarantine.telemetry_rejected",
+        "metric_name": "rows_total",
+        "metric_value": 32166.0,
+        "unit": "rows",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "throughput",
+        "entity_name": "quarantine.telemetry_rejected",
+        "metric_name": "rows_last_15m",
+        "metric_value": 0.0,
+        "unit": "rows",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "throughput",
+        "entity_name": "quarantine.telemetry_rejected",
+        "metric_name": "rows_per_min_15m",
+        "metric_value": 0.0,
+        "unit": "rows/min",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "throughput",
+        "entity_name": "quarantine.telemetry_late",
+        "metric_name": "rows_total",
+        "metric_value": 191008.0,
+        "unit": "rows",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "throughput",
+        "entity_name": "quarantine.telemetry_late",
+        "metric_name": "rows_last_15m",
+        "metric_value": 0.0,
+        "unit": "rows",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "throughput",
+        "entity_name": "quarantine.telemetry_late",
+        "metric_name": "rows_per_min_15m",
+        "metric_value": 0.0,
+        "unit": "rows/min",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "throughput",
+        "entity_name": "curated.fact_aq_hourly",
+        "metric_name": "rows_total",
+        "metric_value": 143.0,
+        "unit": "rows",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "throughput",
+        "entity_name": "curated.fact_aq_hourly",
+        "metric_name": "rows_last_15m",
+        "metric_value": 0.0,
+        "unit": "rows",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "throughput",
+        "entity_name": "curated.fact_aq_hourly",
+        "metric_name": "rows_per_min_15m",
+        "metric_value": 0.0,
+        "unit": "rows/min",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "throughput",
+        "entity_name": "curated.fact_aq_daily",
+        "metric_name": "rows_total",
+        "metric_value": 20.0,
+        "unit": "rows",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "throughput",
+        "entity_name": "curated.fact_aq_daily",
+        "metric_name": "rows_last_15m",
+        "metric_value": 0.0,
+        "unit": "rows",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "throughput",
+        "entity_name": "curated.fact_aq_daily",
+        "metric_name": "rows_per_min_15m",
+        "metric_value": 0.0,
+        "unit": "rows/min",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "latency",
+        "entity_name": "cleansed.telemetry",
+        "metric_name": "ingest_latency_p50_s",
+        "metric_value": 387635.329,
+        "unit": "seconds",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "latency",
+        "entity_name": "cleansed.telemetry",
+        "metric_name": "silver_processing_latency_p50_s",
+        "metric_value": 269.482,
+        "unit": "seconds",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "latency",
+        "entity_name": "cleansed.telemetry",
+        "metric_name": "ingest_latency_p95_s",
+        "metric_value": 430050.274,
+        "unit": "seconds",
+        "status": "WARNING",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "latency",
+        "entity_name": "cleansed.telemetry",
+        "metric_name": "silver_processing_latency_p95_s",
+        "metric_value": 318.345,
+        "unit": "seconds",
+        "status": "WARNING",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "latency",
+        "entity_name": "cleansed.telemetry",
+        "metric_name": "ingest_latency_p99_s",
+        "metric_value": 433815.274,
+        "unit": "seconds",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "latency",
+        "entity_name": "cleansed.telemetry",
+        "metric_name": "silver_processing_latency_p99_s",
+        "metric_value": 322697.63,
+        "unit": "seconds",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "error_rate",
+        "entity_name": "cleansed.telemetry",
+        "metric_name": "ok_rate_pct",
+        "metric_value": 86.2072,
+        "unit": "percent",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "error_rate",
+        "entity_name": "cleansed.telemetry",
+        "metric_name": "invalid_partial_rate_pct",
+        "metric_value": 0.2054,
+        "unit": "percent",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "error_rate",
+        "entity_name": "cleansed.telemetry",
+        "metric_name": "suspect_rate_pct",
+        "metric_value": 13.5873,
+        "unit": "percent",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "error_rate",
+        "entity_name": "Q4",
+        "metric_name": "violation_count",
+        "metric_value": 4500.0,
+        "unit": "rows",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "error_rate",
+        "entity_name": "Q5",
+        "metric_name": "violation_count",
+        "metric_value": 224.0,
+        "unit": "rows",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "error_rate",
+        "entity_name": "Q6",
+        "metric_name": "violation_count",
+        "metric_value": 993.0,
+        "unit": "rows",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "error_rate",
+        "entity_name": "Q7",
+        "metric_name": "violation_count",
+        "metric_value": 541.0,
+        "unit": "rows",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "error_rate",
+        "entity_name": "Q8",
+        "metric_name": "violation_count",
+        "metric_value": 8451.0,
+        "unit": "rows",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "station_health",
+        "entity_name": "ST01",
+        "metric_name": "minutes_since_last_ingest",
+        "metric_value": 2927.0586,
+        "unit": "minutes",
+        "status": "CRITICAL",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "station_health",
+        "entity_name": "ST01",
+        "metric_name": "minutes_since_last_event",
+        "metric_value": 7585.1001,
+        "unit": "minutes",
+        "status": "CRITICAL",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "station_health",
+        "entity_name": "ST01",
+        "metric_name": "is_offline",
+        "metric_value": 1.0,
+        "unit": "flag",
+        "status": "CRITICAL",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "station_health",
+        "entity_name": "ST02",
+        "metric_name": "minutes_since_last_ingest",
+        "metric_value": 2927.0586,
+        "unit": "minutes",
+        "status": "CRITICAL",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "station_health",
+        "entity_name": "ST02",
+        "metric_name": "minutes_since_last_event",
+        "metric_value": 7585.1001,
+        "unit": "minutes",
+        "status": "CRITICAL",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "station_health",
+        "entity_name": "ST02",
+        "metric_name": "is_offline",
+        "metric_value": 1.0,
+        "unit": "flag",
+        "status": "CRITICAL",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "station_health",
+        "entity_name": "ST03",
+        "metric_name": "minutes_since_last_ingest",
+        "metric_value": 2927.0586,
+        "unit": "minutes",
+        "status": "CRITICAL",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "station_health",
+        "entity_name": "ST03",
+        "metric_name": "minutes_since_last_event",
+        "metric_value": 7585.1001,
+        "unit": "minutes",
+        "status": "CRITICAL",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "station_health",
+        "entity_name": "ST03",
+        "metric_name": "is_offline",
+        "metric_value": 1.0,
+        "unit": "flag",
+        "status": "CRITICAL",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "station_health",
+        "entity_name": "ST04",
+        "metric_name": "minutes_since_last_ingest",
+        "metric_value": 2927.0586,
+        "unit": "minutes",
+        "status": "CRITICAL",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "station_health",
+        "entity_name": "ST04",
+        "metric_name": "minutes_since_last_event",
+        "metric_value": 7585.1001,
+        "unit": "minutes",
+        "status": "CRITICAL",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "station_health",
+        "entity_name": "ST04",
+        "metric_name": "is_offline",
+        "metric_value": 1.0,
+        "unit": "flag",
+        "status": "CRITICAL",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "station_health",
+        "entity_name": "ST05",
+        "metric_name": "minutes_since_last_ingest",
+        "metric_value": 2927.0586,
+        "unit": "minutes",
+        "status": "CRITICAL",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "station_health",
+        "entity_name": "ST05",
+        "metric_name": "minutes_since_last_event",
+        "metric_value": 7585.1001,
+        "unit": "minutes",
+        "status": "CRITICAL",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "station_health",
+        "entity_name": "ST05",
+        "metric_name": "is_offline",
+        "metric_value": 1.0,
+        "unit": "flag",
+        "status": "CRITICAL",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "station_health",
+        "entity_name": "all_stations",
+        "metric_name": "online_stations_count",
+        "metric_value": 0.0,
+        "unit": "stations",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "station_health",
+        "entity_name": "all_stations",
+        "metric_name": "offline_stations_count",
+        "metric_value": 5.0,
+        "unit": "stations",
+        "status": "CRITICAL",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "error_rate",
+        "entity_name": "Q3",
+        "metric_name": "violation_count",
+        "metric_value": 32166.0,
+        "unit": "rows",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "error_rate",
+        "entity_name": "LATE_WATERMARK",
+        "metric_name": "violation_count",
+        "metric_value": 191008.0,
+        "unit": "rows",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "latency",
+        "entity_name": "curated.fact_aq_hourly",
+        "metric_name": "hourly_e2e_latency_p50_min",
+        "metric_value": 6475.3748,
+        "unit": "minutes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "latency",
+        "entity_name": "curated.fact_aq_hourly",
+        "metric_name": "hourly_e2e_latency_p95_min",
+        "metric_value": 7195.3748,
+        "unit": "minutes",
+        "status": "WARNING",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "latency",
+        "entity_name": "curated.fact_aq_hourly",
+        "metric_name": "hourly_e2e_latency_p99_min",
+        "metric_value": 9955.3748,
+        "unit": "minutes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "completeness",
+        "entity_name": "curated.fact_aq_hourly",
+        "metric_name": "valid_aqi_rate_pct",
+        "metric_value": 84.6154,
+        "unit": "percent",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "completeness",
+        "entity_name": "curated.fact_aq_hourly",
+        "metric_name": "complete_rate_pct",
+        "metric_value": 82.5175,
+        "unit": "percent",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "completeness",
+        "entity_name": "curated.fact_aq_hourly",
+        "metric_name": "partial_rate_pct",
+        "metric_value": 2.0979,
+        "unit": "percent",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "completeness",
+        "entity_name": "curated.fact_aq_hourly",
+        "metric_name": "insufficient_rate_pct",
+        "metric_value": 15.3846,
+        "unit": "percent",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "completeness",
+        "entity_name": "ST01",
+        "metric_name": "hourly_valid_aqi_rate_pct",
+        "metric_value": 85.7143,
+        "unit": "percent",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "completeness",
+        "entity_name": "ST05",
+        "metric_name": "hourly_valid_aqi_rate_pct",
+        "metric_value": 89.2857,
+        "unit": "percent",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "completeness",
+        "entity_name": "ST03",
+        "metric_name": "hourly_valid_aqi_rate_pct",
+        "metric_value": 82.1429,
+        "unit": "percent",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "completeness",
+        "entity_name": "ST02",
+        "metric_name": "hourly_valid_aqi_rate_pct",
+        "metric_value": 86.2069,
+        "unit": "percent",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "completeness",
+        "entity_name": "ST04",
+        "metric_name": "hourly_valid_aqi_rate_pct",
+        "metric_value": 80.0,
+        "unit": "percent",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "completeness",
+        "entity_name": "curated.fact_aq_daily",
+        "metric_name": "valid_aqi_rate_pct",
+        "metric_value": 25.0,
+        "unit": "percent",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "completeness",
+        "entity_name": "curated.fact_aq_daily",
+        "metric_name": "complete_rate_pct",
+        "metric_value": 25.0,
+        "unit": "percent",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "raw.telemetry",
+        "metric_name": "num_files",
+        "metric_value": 60.0,
+        "unit": "files",
+        "status": "OK",
+        "details": {
+          "num_files": 60,
+          "size_bytes": 22912489,
+          "avg_file_size_kb": 372.92,
+          "freshness_minutes": 2917.85
+        },
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "raw.telemetry",
+        "metric_name": "size_bytes",
+        "metric_value": 22912489.0,
+        "unit": "bytes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "raw.telemetry",
+        "metric_name": "avg_file_size_kb",
+        "metric_value": 372.9246,
+        "unit": "KB",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "raw.telemetry",
+        "metric_name": "freshness_minutes",
+        "metric_value": 2917.8535,
+        "unit": "minutes",
+        "status": "WARNING",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "cleansed.telemetry",
+        "metric_name": "num_files",
+        "metric_value": 25.0,
+        "unit": "files",
+        "status": "OK",
+        "details": {
+          "num_files": 25,
+          "size_bytes": 6601126,
+          "avg_file_size_kb": 257.86,
+          "freshness_minutes": 2922.05
+        },
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "cleansed.telemetry",
+        "metric_name": "size_bytes",
+        "metric_value": 6601126.0,
+        "unit": "bytes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "cleansed.telemetry",
+        "metric_name": "avg_file_size_kb",
+        "metric_value": 257.8565,
+        "unit": "KB",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "cleansed.telemetry",
+        "metric_name": "freshness_minutes",
+        "metric_value": 2922.0535,
+        "unit": "minutes",
+        "status": "WARNING",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "quarantine.telemetry_rejected",
+        "metric_name": "num_files",
+        "metric_value": 2.0,
+        "unit": "files",
+        "status": "OK",
+        "details": {
+          "num_files": 2,
+          "size_bytes": 2688525,
+          "avg_file_size_kb": 1312.76,
+          "freshness_minutes": 2935.52
+        },
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "quarantine.telemetry_rejected",
+        "metric_name": "size_bytes",
+        "metric_value": 2688525.0,
+        "unit": "bytes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "quarantine.telemetry_rejected",
+        "metric_name": "avg_file_size_kb",
+        "metric_value": 1312.7563,
+        "unit": "KB",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "quarantine.telemetry_rejected",
+        "metric_name": "freshness_minutes",
+        "metric_value": 2935.5202,
+        "unit": "minutes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "quarantine.telemetry_late",
+        "metric_name": "num_files",
+        "metric_value": 1.0,
+        "unit": "files",
+        "status": "OK",
+        "details": {
+          "num_files": 1,
+          "size_bytes": 26376029,
+          "avg_file_size_kb": 25757.84,
+          "freshness_minutes": 2917.65
+        },
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "quarantine.telemetry_late",
+        "metric_name": "size_bytes",
+        "metric_value": 26376029.0,
+        "unit": "bytes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "quarantine.telemetry_late",
+        "metric_name": "avg_file_size_kb",
+        "metric_value": 25757.8408,
+        "unit": "KB",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "quarantine.telemetry_late",
+        "metric_name": "freshness_minutes",
+        "metric_value": 2917.6535,
+        "unit": "minutes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ref.dim_station",
+        "metric_name": "num_files",
+        "metric_value": 2.0,
+        "unit": "files",
+        "status": "OK",
+        "details": {
+          "num_files": 2,
+          "size_bytes": 7468,
+          "avg_file_size_kb": 3.65,
+          "freshness_minutes": 7497.15
+        },
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ref.dim_station",
+        "metric_name": "size_bytes",
+        "metric_value": 7468.0,
+        "unit": "bytes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ref.dim_station",
+        "metric_name": "avg_file_size_kb",
+        "metric_value": 3.6465,
+        "unit": "KB",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ref.dim_station",
+        "metric_name": "freshness_minutes",
+        "metric_value": 7497.1535,
+        "unit": "minutes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ref.dim_district",
+        "metric_name": "num_files",
+        "metric_value": 2.0,
+        "unit": "files",
+        "status": "OK",
+        "details": {
+          "num_files": 2,
+          "size_bytes": 2301,
+          "avg_file_size_kb": 1.12,
+          "freshness_minutes": 7497.14
+        },
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ref.dim_district",
+        "metric_name": "size_bytes",
+        "metric_value": 2301.0,
+        "unit": "bytes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ref.dim_district",
+        "metric_name": "avg_file_size_kb",
+        "metric_value": 1.1235,
+        "unit": "KB",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ref.dim_district",
+        "metric_name": "freshness_minutes",
+        "metric_value": 7497.1368,
+        "unit": "minutes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ref.dim_time",
+        "metric_name": "num_files",
+        "metric_value": 2.0,
+        "unit": "files",
+        "status": "OK",
+        "details": {
+          "num_files": 2,
+          "size_bytes": 4816,
+          "avg_file_size_kb": 2.35,
+          "freshness_minutes": 7497.1
+        },
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ref.dim_time",
+        "metric_name": "size_bytes",
+        "metric_value": 4816.0,
+        "unit": "bytes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ref.dim_time",
+        "metric_name": "avg_file_size_kb",
+        "metric_value": 2.3516,
+        "unit": "KB",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ref.dim_time",
+        "metric_name": "freshness_minutes",
+        "metric_value": 7497.1035,
+        "unit": "minutes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ref.dim_date",
+        "metric_name": "num_files",
+        "metric_value": 2.0,
+        "unit": "files",
+        "status": "OK",
+        "details": {
+          "num_files": 2,
+          "size_bytes": 16226,
+          "avg_file_size_kb": 7.92,
+          "freshness_minutes": 7497.0
+        },
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ref.dim_date",
+        "metric_name": "size_bytes",
+        "metric_value": 16226.0,
+        "unit": "bytes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ref.dim_date",
+        "metric_name": "avg_file_size_kb",
+        "metric_value": 7.9229,
+        "unit": "KB",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ref.dim_date",
+        "metric_name": "freshness_minutes",
+        "metric_value": 7497.0035,
+        "unit": "minutes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ref.dim_aqi_breakpoint",
+        "metric_name": "num_files",
+        "metric_value": 2.0,
+        "unit": "files",
+        "status": "OK",
+        "details": {
+          "num_files": 2,
+          "size_bytes": 6408,
+          "avg_file_size_kb": 3.13,
+          "freshness_minutes": 7495.79
+        },
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ref.dim_aqi_breakpoint",
+        "metric_name": "size_bytes",
+        "metric_value": 6408.0,
+        "unit": "bytes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ref.dim_aqi_breakpoint",
+        "metric_name": "avg_file_size_kb",
+        "metric_value": 3.1289,
+        "unit": "KB",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ref.dim_aqi_breakpoint",
+        "metric_name": "freshness_minutes",
+        "metric_value": 7495.7868,
+        "unit": "minutes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "curated.fact_aq_hourly",
+        "metric_name": "num_files",
+        "metric_value": 4.0,
+        "unit": "files",
+        "status": "OK",
+        "details": {
+          "num_files": 4,
+          "size_bytes": 84023,
+          "avg_file_size_kb": 20.51,
+          "freshness_minutes": 2919.5
+        },
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "curated.fact_aq_hourly",
+        "metric_name": "size_bytes",
+        "metric_value": 84023.0,
+        "unit": "bytes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "curated.fact_aq_hourly",
+        "metric_name": "avg_file_size_kb",
+        "metric_value": 20.5134,
+        "unit": "KB",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "curated.fact_aq_hourly",
+        "metric_name": "freshness_minutes",
+        "metric_value": 2919.5035,
+        "unit": "minutes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "curated.agg_district_hourly",
+        "metric_name": "num_files",
+        "metric_value": 4.0,
+        "unit": "files",
+        "status": "OK",
+        "details": {
+          "num_files": 4,
+          "size_bytes": 66609,
+          "avg_file_size_kb": 16.26,
+          "freshness_minutes": 2919.42
+        },
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "curated.agg_district_hourly",
+        "metric_name": "size_bytes",
+        "metric_value": 66609.0,
+        "unit": "bytes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "curated.agg_district_hourly",
+        "metric_name": "avg_file_size_kb",
+        "metric_value": 16.262,
+        "unit": "KB",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "curated.agg_district_hourly",
+        "metric_name": "freshness_minutes",
+        "metric_value": 2919.4202,
+        "unit": "minutes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "curated.fact_aq_daily",
+        "metric_name": "num_files",
+        "metric_value": 4.0,
+        "unit": "files",
+        "status": "OK",
+        "details": {
+          "num_files": 4,
+          "size_bytes": 54690,
+          "avg_file_size_kb": 13.35,
+          "freshness_minutes": 2918.65
+        },
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "curated.fact_aq_daily",
+        "metric_name": "size_bytes",
+        "metric_value": 54690.0,
+        "unit": "bytes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "curated.fact_aq_daily",
+        "metric_name": "avg_file_size_kb",
+        "metric_value": 13.3521,
+        "unit": "KB",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "curated.fact_aq_daily",
+        "metric_name": "freshness_minutes",
+        "metric_value": 2918.6535,
+        "unit": "minutes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "curated.agg_district_daily",
+        "metric_name": "num_files",
+        "metric_value": 4.0,
+        "unit": "files",
+        "status": "OK",
+        "details": {
+          "num_files": 4,
+          "size_bytes": 55026,
+          "avg_file_size_kb": 13.43,
+          "freshness_minutes": 2918.52
+        },
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "curated.agg_district_daily",
+        "metric_name": "size_bytes",
+        "metric_value": 55026.0,
+        "unit": "bytes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "curated.agg_district_daily",
+        "metric_name": "avg_file_size_kb",
+        "metric_value": 13.4341,
+        "unit": "KB",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "curated.agg_district_daily",
+        "metric_name": "freshness_minutes",
+        "metric_value": 2918.5202,
+        "unit": "minutes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ops.pipeline_run_log",
+        "metric_name": "num_files",
+        "metric_value": 9.0,
+        "unit": "files",
+        "status": "OK",
+        "details": {
+          "num_files": 9,
+          "size_bytes": 45399,
+          "avg_file_size_kb": 4.93,
+          "freshness_minutes": 8.72
+        },
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ops.pipeline_run_log",
+        "metric_name": "size_bytes",
+        "metric_value": 45399.0,
+        "unit": "bytes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ops.pipeline_run_log",
+        "metric_name": "avg_file_size_kb",
+        "metric_value": 4.9261,
+        "unit": "KB",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ops.pipeline_run_log",
+        "metric_name": "freshness_minutes",
+        "metric_value": 8.7202,
+        "unit": "minutes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ops.dq_results",
+        "metric_name": "num_files",
+        "metric_value": 5.0,
+        "unit": "files",
+        "status": "OK",
+        "details": {
+          "num_files": 5,
+          "size_bytes": 48785,
+          "avg_file_size_kb": 9.53,
+          "freshness_minutes": 23.65
+        },
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ops.dq_results",
+        "metric_name": "size_bytes",
+        "metric_value": 48785.0,
+        "unit": "bytes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ops.dq_results",
+        "metric_name": "avg_file_size_kb",
+        "metric_value": 9.5283,
+        "unit": "KB",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ops.dq_results",
+        "metric_name": "freshness_minutes",
+        "metric_value": 23.6535,
+        "unit": "minutes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ops.pipeline_metrics",
+        "metric_name": "num_files",
+        "metric_value": 2.0,
+        "unit": "files",
+        "status": "OK",
+        "details": {
+          "num_files": 2,
+          "size_bytes": 12303,
+          "avg_file_size_kb": 6.01,
+          "freshness_minutes": 8.8
+        },
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ops.pipeline_metrics",
+        "metric_name": "size_bytes",
+        "metric_value": 12303.0,
+        "unit": "bytes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ops.pipeline_metrics",
+        "metric_name": "avg_file_size_kb",
+        "metric_value": 6.0073,
+        "unit": "KB",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      },
+      {
+        "snapshot_id": "98ba2255-70ed-440b-be40-0b804b6d057b",
+        "metric_group": "table_storage",
+        "entity_name": "ops.pipeline_metrics",
+        "metric_name": "freshness_minutes",
+        "metric_value": 8.8035,
+        "unit": "minutes",
+        "status": "OK",
+        "details": {},
+        "collected_at": "2026-12-11T16:34:57.209543+00:00"
+      }
+    ]
+  },
+  "serving": {
+    "ok": true,
+    "trino": {
+      "ok": true,
+      "version": "476",
+      "starting": false,
+      "missing_required_tables": [],
+      "tables": {
+        "raw.telemetry": {
+          "registered": true,
+          "required": true,
+          "rows": 228489,
+          "query_ms": 225.73
+        },
+        "cleansed.telemetry": {
+          "registered": true,
+          "required": true,
+          "rows": 98820,
+          "query_ms": 171.78
+        },
+        "quarantine.telemetry_rejected": {
+          "registered": true,
+          "required": false,
+          "rows": 32166,
+          "query_ms": 75.77
+        },
+        "quarantine.telemetry_late": {
+          "registered": true,
+          "required": false,
+          "rows": 191008,
+          "query_ms": 72.08
+        },
+        "ref.dim_station": {
+          "registered": true,
+          "required": true,
+          "rows": 5,
+          "query_ms": 62.72
+        },
+        "ref.dim_district": {
+          "registered": true,
+          "required": true,
+          "rows": 5,
+          "query_ms": 51.94
+        },
+        "ref.dim_time": {
+          "registered": true,
+          "required": true,
+          "rows": 24,
+          "query_ms": 53.08
+        },
+        "ref.dim_date": {
+          "registered": true,
+          "required": true,
+          "rows": 1095,
+          "query_ms": 53.73
+        },
+        "ref.dim_aqi_breakpoint": {
+          "registered": true,
+          "required": true,
+          "rows": 56,
+          "query_ms": 53.18
+        },
+        "curated.fact_aq_hourly": {
+          "registered": true,
+          "required": true,
+          "rows": 143,
+          "query_ms": 64.53
+        },
+        "curated.agg_district_hourly": {
+          "registered": true,
+          "required": true,
+          "rows": 143,
+          "query_ms": 61.67
+        },
+        "curated.fact_aq_daily": {
+          "registered": true,
+          "required": true,
+          "rows": 20,
+          "query_ms": 60.21
+        },
+        "curated.agg_district_daily": {
+          "registered": true,
+          "required": true,
+          "rows": 20,
+          "query_ms": 77.21
+        },
+        "ops.pipeline_run_log": {
+          "registered": true,
+          "required": true,
+          "rows": 22,
+          "query_ms": 185.3
+        },
+        "ops.dq_results": {
+          "registered": true,
+          "required": true,
+          "rows": 140,
+          "query_ms": 75.3
+        },
+        "ops.pipeline_metrics": {
+          "registered": true,
+          "required": true,
+          "rows": 401,
+          "query_ms": 65.05
+        }
+      },
+      "empty_views": [],
+      "views": {
+        "v_station_latest_aqi": {
+          "rows": 5,
+          "query_ms": 211.66
+        },
+        "v_district_latest_aqi": {
+          "rows": 5,
+          "query_ms": 158.76
+        },
+        "v_hourly_aqi_trend": {
+          "rows": 143,
+          "query_ms": 187.31
+        },
+        "v_daily_aqi_trend": {
+          "rows": 20,
+          "query_ms": 179.67
+        },
+        "v_station_ranking": {
+          "rows": 5,
+          "query_ms": 310.68
+        },
+        "v_data_quality_summary": {
+          "rows": 7,
+          "query_ms": 418.72
+        },
+        "v_pipeline_health": {
+          "rows": 5,
+          "query_ms": 331.91
+        },
+        "v_ops_run_summary": {
+          "rows": 22,
+          "query_ms": 58.12
+        },
+        "v_dq_results_latest": {
+          "rows": 28,
+          "query_ms": 79.34
+        },
+        "v_pipeline_metrics_latest": {
+          "rows": 135,
+          "query_ms": 103.89
+        }
+      },
+      "latest_stations_count": 5,
+      "stations_with_coords": 5,
+      "stations_with_aqi": 5,
+      "latest_stations": [
+        {
+          "station_id": "ST01",
+          "district_name": "Cầu Giấy",
+          "lat": 21.0362,
+          "lon": 105.7906,
+          "aqi_hour": 96,
+          "aqi_category": "Trung bình",
+          "aqi_color": "Vàng",
+          "dominant_pollutant": "pm25"
+        },
+        {
+          "station_id": "ST02",
+          "district_name": "Hai Bà Trưng",
+          "lat": 21.0041,
+          "lon": 105.8438,
+          "aqi_hour": 88,
+          "aqi_category": "Trung bình",
+          "aqi_color": "Vàng",
+          "dominant_pollutant": "pm25"
+        },
+        {
+          "station_id": "ST03",
+          "district_name": "Hoàn Kiếm",
+          "lat": 21.0285,
+          "lon": 105.8542,
+          "aqi_hour": 123,
+          "aqi_category": "Kém",
+          "aqi_color": "Da cam",
+          "dominant_pollutant": "pm25"
+        },
+        {
+          "station_id": "ST04",
+          "district_name": "Đống Đa",
+          "lat": 21.018,
+          "lon": 105.829,
+          "aqi_hour": 109,
+          "aqi_category": "Kém",
+          "aqi_color": "Da cam",
+          "dominant_pollutant": "pm25"
+        },
+        {
+          "station_id": "ST05",
+          "district_name": "Tây Hồ",
+          "lat": 21.068,
+          "lon": 105.82,
+          "aqi_hour": 90,
+          "aqi_category": "Trung bình",
+          "aqi_color": "Vàng",
+          "dominant_pollutant": "pm25"
+        }
+      ],
+      "sample_query_ms": 204.09
+    },
+    "grafana": {
+      "ok": true,
+      "database": "ok",
+      "version": "11.6.0",
+      "datasource_uid": "trino-lakehouse",
+      "datasource_health": {
+        "message": "Data source is working",
+        "status": "OK"
+      },
+      "dashboard_uid": "lakehouse-aq-overview",
+      "dashboard_panels_count": 23,
+      "ds_query_rows": 5,
+      "ds_query_error": null,
+      "alert_rules_count": 5,
+      "alert_rule_uids": [
+        "aq-high-hourly-aqi",
+        "aq-station-offline-5m",
+        "aq-hourly-latency-high",
+        "aq-dq-critical-failure",
+        "aq-small-files-high"
+      ],
+      "alert_eval_states": [
+        {
+          "name": "VN_AQI giờ vượt ngưỡng Kém (>= 101)",
+          "state": "firing",
+          "health": "ok",
+          "lastError": null
+        },
+        {
+          "name": "Trạm mất kết nối quá 5 phút",
+          "state": "firing",
+          "health": "ok",
+          "lastError": null
+        },
+        {
+          "name": "Độ trễ đầu-cuối AQI giờ vượt ngưỡng (> 20 phút)",
+          "state": "firing",
+          "health": "ok",
+          "lastError": null
+        },
+        {
+          "name": "Quy tắc chất lượng dữ liệu CRITICAL bị lỗi",
+          "state": "inactive",
+          "health": "ok",
+          "lastError": null
+        },
+        {
+          "name": "Tích tụ file nhỏ trên bảng Delta (> 100 file)",
+          "state": "inactive",
+          "health": "ok",
+          "lastError": null
+        }
+      ]
+    }
+  }
+}

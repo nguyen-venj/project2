@@ -155,3 +155,103 @@ groups:
           system: lakehouse-aq
           severity: warning
           rule_group: pipeline_health
+
+      - uid: aq-dq-critical-failure
+        title: "Quy tắc chất lượng dữ liệu CRITICAL bị lỗi"
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasourceUid: trino-lakehouse
+            model:
+              refId: A
+              datasource:
+                type: trino-datasource
+                uid: trino-lakehouse
+              rawSQL: "SELECT suite_name, CAST(COUNT(*) AS DOUBLE) AS value FROM serving.aq.v_dq_results_latest WHERE severity = 'CRITICAL' AND passed = FALSE GROUP BY suite_name"
+              format: 1
+          - refId: B
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - B
+                  type: query
+        noDataState: OK
+        execErrState: Error
+        for: 1m
+        annotations:
+          summary: "Bộ quy tắc {{ $labels.suite_name }} có {{ $values.A.Value }} lỗi CRITICAL"
+          description: "Kiểm tra chất lượng dữ liệu tại vùng dữ liệu phát hiện vi phạm mức CRITICAL trong ops.dq_results."
+        labels:
+          system: lakehouse-aq
+          severity: critical
+          rule_group: data_quality
+
+      - uid: aq-small-files-high
+        title: "Tích tụ file nhỏ trên bảng Delta (> 100 file)"
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasourceUid: trino-lakehouse
+            model:
+              refId: A
+              datasource:
+                type: trino-datasource
+                uid: trino-lakehouse
+              rawSQL: "SELECT entity_name AS table_name, CAST(metric_value AS DOUBLE) AS value FROM serving.aq.v_pipeline_metrics_latest WHERE metric_group = 'table_storage' AND metric_name = 'num_files'"
+              format: 1
+          - refId: B
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    params:
+                      - 100
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - B
+                  type: query
+        noDataState: OK
+        execErrState: Error
+        for: 1m
+        annotations:
+          summary: "Bảng {{ $labels.table_name }} có {{ $values.A.Value }} file (> 100 file)"
+          description: "Cần chạy tác vụ table_maintenance (OPTIMIZE compaction) để gộp file nhỏ trên Delta Lake."
+        labels:
+          system: lakehouse-aq
+          severity: warning
+          rule_group: table_storage

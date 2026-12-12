@@ -22,6 +22,13 @@ def _run_maintenance(**context):
     return run_in_spark(cmd, pause_containers=("bronze", "silver"))
 
 
+def _collect_metrics(**_context):
+    return run_in_spark(
+        ["python", "-u", "scripts/ops/run_monitoring.py", "--config", "config/dq.yaml"],
+        pause_containers=("bronze", "silver"),
+    )
+
+
 with DAG(
     dag_id="table_maintenance",
     description="Compaction các bảng Delta và dọn file cũ theo lịch ngày",
@@ -32,4 +39,6 @@ with DAG(
     default_args={"retries": 1, "retry_delay": timedelta(minutes=2)},
     tags=["lakehouse", "maintenance"],
 ) as dag:
-    PythonOperator(task_id="compact_delta_tables", python_callable=_run_maintenance)
+    t_maint = PythonOperator(task_id="compact_delta_tables", python_callable=_run_maintenance)
+    t_metrics = PythonOperator(task_id="collect_pipeline_metrics", python_callable=_collect_metrics)
+    t_maint >> t_metrics

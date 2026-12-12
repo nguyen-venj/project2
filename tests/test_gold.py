@@ -207,7 +207,7 @@ def test_docker_runner_pauses_and_resumes_on_success_and_error():
 def test_airflow_dags_syntax_and_ids():
     dags_dir = ROOT_DIR / "airflow" / "dags"
     py_files = sorted(p for p in dags_dir.glob("*.py") if p.name != "docker_runner.py")
-    assert len(py_files) == 6
+    assert len(py_files) == 7
     found_ids = set()
     for path in py_files:
         src = path.read_text(encoding="utf-8")
@@ -222,6 +222,7 @@ def test_airflow_dags_syntax_and_ids():
         "curated_daily",
         "late_reprocess",
         "table_maintenance",
+        "dq_monitoring",
     }
 
 

@@ -1,0 +1,87 @@
+# Cấu hình kiểm tra chất lượng dữ liệu (DQ) và giám sát pipeline (tuần 11).
+# Tham số dòng lệnh hoặc biến môi trường KAFKA_BOOTSTRAP ghi đè các giá trị ở đây.
+
+tables:
+  bronze_path: raw/telemetry
+  cleansed_path: cleansed/telemetry
+  rejected_path: quarantine/telemetry_rejected
+  late_path: quarantine/telemetry_late
+  dim_station_path: ref/dim_station
+  dim_district_path: ref/dim_district
+  dim_time_path: ref/dim_time
+  dim_date_path: ref/dim_date
+  dim_aqi_breakpoint_path: ref/dim_aqi_breakpoint
+  fact_hourly_path: curated/fact_aq_hourly
+  fact_daily_path: curated/fact_aq_daily
+  agg_district_hourly_path: curated/agg_district_hourly
+  agg_district_daily_path: curated/agg_district_daily
+  ops_run_log_path: ops/pipeline_run_log
+  ops_dq_results_path: ops/dq_results
+  ops_pipeline_metrics_path: ops/pipeline_metrics
+
+kafka:
+  bootstrap_servers: kafka:9092
+  topic: aq.telemetry.raw
+
+silver_config_path: config/silver.yaml
+gold_config_path: config/gold.yaml
+sent_log_glob: data/sent_log/sent_*.jsonl
+
+thresholds:
+  raw_min_json_parseable_pct: 95.0
+  cleansed_min_aqi_eligible_pct: 80.0
+  cleansed_min_ok_pct: 70.0
+  curated_hourly_min_valid_aqi_pct: 50.0
+  hanoi_lat_bounds: [20.5, 21.5]
+  hanoi_lon_bounds: [105.2, 106.2]
+  ingest_latency_p95_warn_s: 30.0
+  silver_latency_p95_warn_s: 30.0
+  hourly_e2e_latency_p95_warn_min: 20.0
+  kafka_lag_warn_messages: 1000
+  kafka_lag_crit_messages: 10000
+  station_offline_minutes: 5.0
+  small_files_warn_count: 100
+  small_files_crit_count: 500
+  table_freshness_warn_minutes: 60.0
+
+suites:
+  raw_suite:
+    zone: Raw
+    rules:
+      - { rule_id: RAW_01, severity: CRITICAL }
+      - { rule_id: RAW_02, severity: CRITICAL }
+      - { rule_id: RAW_03, severity: CRITICAL }
+      - { rule_id: RAW_04, severity: CRITICAL }
+      - { rule_id: RAW_05, severity: WARNING }
+      - { rule_id: RAW_06, severity: CRITICAL }
+  reference_suite:
+    zone: Reference
+    rules:
+      - { rule_id: REF_01, severity: CRITICAL }
+      - { rule_id: REF_02, severity: CRITICAL }
+      - { rule_id: REF_03, severity: CRITICAL }
+      - { rule_id: REF_04, severity: CRITICAL }
+      - { rule_id: REF_05, severity: CRITICAL }
+  cleansed_suite:
+    zone: Cleansed
+    rules:
+      - { rule_id: CLN_01, severity: CRITICAL }
+      - { rule_id: CLN_02, severity: CRITICAL }
+      - { rule_id: CLN_03, severity: CRITICAL }
+      - { rule_id: CLN_04, severity: CRITICAL }
+      - { rule_id: CLN_05, severity: CRITICAL }
+      - { rule_id: CLN_06, severity: CRITICAL }
+      - { rule_id: CLN_07, severity: WARNING }
+      - { rule_id: CLN_08, severity: CRITICAL }
+  curated_suite:
+    zone: Curated
+    rules:
+      - { rule_id: CUR_01, severity: CRITICAL }
+      - { rule_id: CUR_02, severity: CRITICAL }
+      - { rule_id: CUR_03, severity: CRITICAL }
+      - { rule_id: CUR_04, severity: WARNING }
+      - { rule_id: CUR_05, severity: CRITICAL }
+      - { rule_id: CUR_06, severity: CRITICAL }
+      - { rule_id: CUR_07, severity: CRITICAL }
+      - { rule_id: CUR_08, severity: CRITICAL }
+      - { rule_id: CUR_09, severity: CRITICAL }

@@ -79,3 +79,11 @@ tables:
     table: pipeline_run_log
     path: ops/pipeline_run_log
     required: true
+  - schema: ops
+    table: dq_results
+    path: ops/dq_results
+    required: true
+  - schema: ops
+    table: pipeline_metrics
+    path: ops/pipeline_metrics
+    required: true

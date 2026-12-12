@@ -27,6 +27,13 @@ def _run_curated_daily(**context):
     return run_in_spark(cmd, pause_containers=("bronze", "silver"))
 
 
+def _run_dq_curated_daily(**_context):
+    return run_in_spark(
+        ["python", "-u", "scripts/ops/run_dq_checks.py", "--config", "config/dq.yaml", "--suites", "curated"],
+        pause_containers=("bronze", "silver"),
+    )
+
+
 with DAG(
     dag_id="curated_daily",
     description="Tính fact_aq_daily và agg_district_daily (VN_AQI ngày) lúc 00:30 UTC+7",
@@ -37,4 +44,6 @@ with DAG(
     default_args={"retries": 1, "retry_delay": timedelta(minutes=2)},
     tags=["lakehouse", "gold", "daily"],
 ) as dag:
-    PythonOperator(task_id="compute_daily", python_callable=_run_curated_daily)
+    t_daily = PythonOperator(task_id="compute_daily", python_callable=_run_curated_daily)
+    t_dq_daily = PythonOperator(task_id="run_dq_curated_daily", python_callable=_run_dq_curated_daily)
+    t_daily >> t_dq_daily

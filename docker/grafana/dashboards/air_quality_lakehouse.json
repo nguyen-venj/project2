@@ -1058,6 +1058,105 @@
           }
         ]
       }
+    },
+    {
+      "id": 13,
+      "type": "table",
+      "title": "Kết quả kiểm tra chất lượng dữ liệu mới nhất (ops.dq_results)",
+      "datasource": {
+        "type": "trino-datasource",
+        "uid": "trino-lakehouse"
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 57 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "trino-datasource",
+            "uid": "trino-lakehouse"
+          },
+          "rawSQL": "SELECT suite_name AS \"Bộ quy tắc\", zone AS \"Vùng\", rule_id AS \"Mã\", rule_name AS \"Tên quy tắc\", severity AS \"Mức độ\", CASE WHEN passed THEN 'PASS' ELSE 'FAIL' END AS \"Kết quả\", observed_value AS \"Giá trị đo\", evaluated_at AS \"Thời điểm (UTC)\" FROM serving.aq.v_dq_results_latest ORDER BY passed ASC, suite_name ASC, rule_id ASC",
+          "format": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": { "type": "auto" }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Kết quả" },
+            "properties": [
+              { "id": "custom.cellOptions", "value": { "type": "color-text" } },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "PASS": { "color": "#56A64B", "index": 0 },
+                      "FAIL": { "color": "#F2495C", "index": 1 }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 14,
+      "type": "table",
+      "title": "Giám sát độ trễ, Kafka lag & lưu trữ bảng (ops.pipeline_metrics)",
+      "datasource": {
+        "type": "trino-datasource",
+        "uid": "trino-lakehouse"
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 57 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "trino-datasource",
+            "uid": "trino-lakehouse"
+          },
+          "rawSQL": "SELECT metric_group AS \"Nhóm\", entity_name AS \"Đối tượng\", metric_name AS \"Chỉ số\", ROUND(metric_value, 2) AS \"Giá trị\", unit AS \"Đơn vị\", status AS \"Trạng thái\", collected_at AS \"Thu thập (UTC)\" FROM serving.aq.v_pipeline_metrics_latest ORDER BY CASE status WHEN 'CRITICAL' THEN 0 WHEN 'WARNING' THEN 1 ELSE 2 END, metric_group ASC, entity_name ASC, metric_name ASC",
+          "format": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": { "type": "auto" }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Trạng thái" },
+            "properties": [
+              { "id": "custom.cellOptions", "value": { "type": "color-text" } },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "OK": { "color": "#56A64B", "index": 0 },
+                      "WARNING": { "color": "#EAB839", "index": 1 },
+                      "CRITICAL": { "color": "#F2495C", "index": 2 }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

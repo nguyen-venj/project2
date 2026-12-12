@@ -41,6 +41,21 @@ def _run_curated_hourly(**context):
     return run_in_spark(cmd, pause_containers=("bronze", "silver"))
 
 
+def _run_dq_curated_hourly(**_context):
+    return run_in_spark(
+        [
+            "python",
+            "-u",
+            "scripts/ops/run_dq_checks.py",
+            "--config",
+            "config/dq.yaml",
+            "--suites",
+            "reference,curated",
+        ],
+        pause_containers=("bronze", "silver"),
+    )
+
+
 with DAG(
     dag_id="curated_hourly",
     description="Tính fact_aq_hourly và agg_district_hourly (Nowcast + VN_AQI giờ) mỗi giờ trễ 15 phút",
@@ -53,4 +68,5 @@ with DAG(
 ) as dag:
     t_ref = PythonOperator(task_id="ensure_reference", python_callable=_ensure_reference)
     t_hourly = PythonOperator(task_id="compute_hourly", python_callable=_run_curated_hourly)
-    t_ref >> t_hourly
+    t_dq_curated = PythonOperator(task_id="run_dq_curated_hourly", python_callable=_run_dq_curated_hourly)
+    t_ref >> t_hourly >> t_dq_curated

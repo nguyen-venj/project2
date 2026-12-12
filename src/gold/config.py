@@ -16,6 +16,8 @@ DEFAULT_MAINTENANCE_TABLES: Tuple[str, ...] = (
     "curated/agg_district_hourly",
     "curated/agg_district_daily",
     "ops/pipeline_run_log",
+    "ops/dq_results",
+    "ops/pipeline_metrics",
 )
 
 
