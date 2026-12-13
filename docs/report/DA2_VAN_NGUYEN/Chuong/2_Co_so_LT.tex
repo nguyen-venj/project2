@@ -1,0 +1,392 @@
+\providecommand{\vnaqi}{VN\_AQI}
+\providecommand{\pmhai}{PM\ensuremath{_{2.5}}}
+\providecommand{\pmmuoi}{PM\ensuremath{_{10}}}
+\providecommand{\noxd}{NO\ensuremath{_2}}
+\providecommand{\sox}{SO\ensuremath{_2}}
+\providecommand{\ozone}{O\ensuremath{_3}}
+\providecommand{\ugm}{\ensuremath{\mu}g/m\ensuremath{^3}}
+\providecommand{\col}[1]{\texttt{\detokenize{#1}}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usetikzlibrary{arrows.meta, positioning, fit, calc}
+
+\chapter{CƠ SỞ LÝ THUYẾT}
+\label{chap:co-so-ly-thuyet}
+
+Chương này trình bày các kiến thức nền tảng để thiết kế một nền tảng dữ liệu cho phân tích dữ liệu lớn trong bài toán quan trắc chất lượng không khí và thời tiết. Mạch trình bày đi từ khung kiến trúc tổng thể của nền tảng dữ liệu phát triển tiếp từ kiến trúc DW/BI truyền thống (mục~\ref{sec:data-platform}), tới các lớp thành phần cấu thành nền tảng gồm lớp lưu trữ lakehouse và kiến trúc theo vùng (mục~\ref{sec:luu-tru-lakehouse}), lớp thu nhận và xử lý qua data pipeline (mục~\ref{sec:pipeline}), lớp phục vụ cùng lớp quản trị vận hành và chất lượng dữ liệu (mục~\ref{sec:phuc-vu-quan-tri}). Trên nền tảng kiến trúc đó, chương trình bày cơ sở mô hình hóa dữ liệu phân tích và chuỗi thời gian (mục~\ref{sec:mo-hinh-du-lieu}), chuẩn tính chỉ số \vnaqi{} (mục~\ref{sec:aqi}) và các nghiên cứu liên quan (mục~\ref{sec:lien-quan}). Chương chỉ giữ khái niệm và nguyên lý; việc thiết kế hệ thống nằm ở Chương~\ref{chap:phan-tich-thiet-ke}, lựa chọn công nghệ và triển khai nằm ở Chương~\ref{chap:trien-khai}, kiểm thử và đánh giá nằm ở Chương~\ref{chap:kiem-thu-danh-gia}, còn kết luận và hướng phát triển nằm ở phần Kết luận.
+
+%% ------------------------------------------------------------
+\section{Kiến trúc nền tảng dữ liệu cho phân tích dữ liệu lớn}
+\label{sec:data-platform}
+
+\subsection{Từ kiến trúc DW/BI truyền thống đến nền tảng phân tích dữ liệu lớn}
+\label{sec:dwbi-den-platform}
+
+Trong hệ thống phân tích dữ liệu doanh nghiệp truyền thống, kiến trúc kho dữ liệu và trí tuệ kinh doanh (Data Warehouse / Business Intelligence - DW/BI) theo mô hình của Kimball~\cite{kimball2013} gồm bốn thành phần chính: hệ thống nguồn tác nghiệp, khu vực trích xuất - biến đổi - nạp (ETL và staging), khu vực trình bày dữ liệu (kho dữ liệu trung tâm cùng các data mart tổ chức theo mô hình chiều) và lớp ứng dụng BI phục vụ báo cáo, phân tích OLAP. Dữ liệu từ nguồn giao dịch thường được chuẩn hóa theo lược đồ xác định trước (schema-on-write) và nạp theo chu kỳ lô (hằng ngày hoặc hằng giờ). Kiến trúc này đảm bảo tính nhất quán cao và hiệu năng tốt cho báo cáo quản trị trên dữ liệu có cấu trúc, nhưng bộc lộ hạn chế khi đối mặt với bài toán dữ liệu lớn có tốc độ sinh liên tục (như luồng cảm biến IoT hoặc nhật ký hệ thống), định dạng đa dạng (dữ liệu thô, bán cấu trúc, chuỗi thời gian) và nhu cầu khai thác đồng thời cả BI truyền thống, cảnh báo gần thời gian thực lẫn học máy~\cite{armbrust2021,harby2022}.
+
+Để vượt qua các giới hạn đó, kiến trúc nền tảng phân tích dữ liệu đã phát triển tiếp từ DW/BI qua ba thế hệ~\cite{armbrust2021,harby2022}. Thế hệ thứ nhất là nền tảng DW/BI thuần túy nêu trên, mạnh về SQL và quản trị nhưng khó lưu giữ dữ liệu thô quy mô lớn và gắn chặt lưu trữ với tính toán ở nhiều hệ thống. Thế hệ thứ hai bổ sung data lake trên object storage chi phí thấp làm vùng tiếp nhận dữ liệu thô, sau đó tiếp tục trích xuất một phần sang data warehouse để phục vụ BI; mô hình hai tầng này mở rộng được loại dữ liệu nhưng phát sinh sao chép dư thừa, tăng độ trễ, tăng chi phí và dễ phát sinh sai lệch giữa lake và warehouse~\cite{armbrust2021}. Thế hệ thứ ba hướng tới nền tảng phân tích dữ liệu lớn hợp nhất dựa trên kiến trúc lakehouse: giữ lại khả năng lưu trữ mở, tách rời tính toán và lưu trữ của data lake, đồng thời bổ sung lớp bảng có giao dịch ACID, quản trị lược đồ và tối ưu truy vấn để một nền tảng thống nhất có thể phục vụ nhiều tải công việc từ xử lý luồng, xử lý lô, truy vấn SQL/BI đến phân tích nâng cao~\cite{armbrust2021,harby2022}. Bảng~\ref{tab:dwbi-vs-platform} tóm tắt sự chuyển dịch từ kiến trúc DW/BI truyền thống sang nền tảng phân tích dữ liệu lớn.
+
+\begin{table}[H]
+\centering
+\caption{So sánh khái quát kiến trúc DW/BI truyền thống và nền tảng phân tích dữ liệu lớn}
+\label{tab:dwbi-vs-platform}
+\small
+\begin{tabularx}{\textwidth}{|L{2.9cm}|Y|Y|}
+\hline
+\textbf{Khía cạnh} & \textbf{Kiến trúc DW/BI truyền thống} & \textbf{Nền tảng phân tích dữ liệu lớn} \\
+\hline
+Nguồn và dạng dữ liệu & Chủ yếu dữ liệu có cấu trúc từ hệ thống tác nghiệp & Đa nguồn, đa dạng (có cấu trúc, bán cấu trúc, thô, chuỗi thời gian IoT) \\
+\hline
+Cơ chế thu nhận & Nạp theo lô định kỳ qua quy trình ETL; thường chỉ giữ dữ liệu đã chuẩn hóa & Kết hợp thu nhận luồng (streaming) và theo lô (batch), kèm lớp đệm phát lại và giữ bản ghi thô \\
+\hline
+Lớp lưu trữ và tổ chức & Kho dữ liệu và data mart; lưu trữ thường gắn liền năng lực tính toán & Tách lưu trữ và tính toán trên object storage; tổ chức theo vùng tinh chế với lớp bảng ACID \\
+\hline
+Xử lý và biến đổi & Biến đổi trước khi nạp (ETL) theo chu kỳ cố định & Đường ống dữ liệu (data pipeline) thống nhất xử lý lô và luồng, hỗ trợ tái xử lý và idempotency \\
+\hline
+Tải khai thác phân tích & Báo cáo định kỳ, bảng tổng hợp và truy vấn OLAP/BI & BI/dashboard gần thời gian thực, truy vấn SQL phân tán, cảnh báo tự động và học máy \\
+\hline
+Khả năng mở rộng và vận hành & Mở rộng chi phí cao khi khối lượng tăng nhanh & Mở rộng độc lập lưu trữ và tính toán; tích hợp điều phối, chất lượng dữ liệu và khả năng quan sát \\
+\hline
+\end{tabularx}
+\\[2pt]
+{\footnotesize Nguồn: tổng hợp từ~\cite{kimball2013,armbrust2021,harby2022}; đặc điểm cụ thể có thể thay đổi tùy hệ thống.}
+\end{table}
+
+\subsection{Kiến trúc tham chiếu theo lớp của nền tảng dữ liệu}
+\label{sec:kien-truc-platform}
+
+Ở góc độ tổng thể, một nền tảng dữ liệu cho phân tích dữ liệu lớn không chỉ là một cơ sở dữ liệu đơn lẻ hay một kịch bản xử lý rời rạc, mà là tập hợp các lớp chức năng phối hợp trên hai trục chính. Theo khung kiến trúc tham chiếu NIST Big Data Reference Architecture (NBDRA)~\cite{nist2019} và các thực hành kiến trúc nền tảng dữ liệu hiện đại~\cite{ms-mdw,armbrust2021}, trục thứ nhất mô tả luồng vòng đời dữ liệu đi qua năm lớp: nguồn dữ liệu, lớp thu nhận (ingestion), lớp lưu trữ và tổ chức dữ liệu (storage), lớp xử lý và biến đổi (processing), và lớp phục vụ - khai thác phân tích (serving và analytics). Trục thứ hai là lớp quản trị và vận hành xuyên suốt, bao trùm toàn bộ luồng dữ liệu nhằm bảo đảm điều phối tác vụ, quản lý siêu dữ liệu, kiểm soát chất lượng dữ liệu, khả năng quan sát hệ thống và an toàn truy cập.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={rectangle, draw, rounded corners=3pt, minimum height=1.25cm, align=center, font=\footnotesize},
+  bar/.style={rectangle, draw, rounded corners=3pt, minimum height=0.8cm, align=center, font=\footnotesize, fill=gray!15},
+  arr/.style={-{Stealth[length=2.1mm]}, thick},
+  biarr/.style={{Stealth[length=2.1mm]}-{Stealth[length=2.1mm]}, thick},
+  darr/.style={-{Stealth[length=2.1mm]}, thick, dashed}
+]
+\node[box, minimum width=2.3cm] (src) {\textbf{Nguồn dữ liệu}\\CSDL, cảm biến IoT,\\nhật ký, API};
+\node[box, minimum width=2.6cm, right=0.5cm of src] (ing) {\textbf{Lớp thu nhận}\\Batch, streaming,\\broker / lớp đệm};
+\node[minimum width=4.3cm, minimum height=0.1cm, inner sep=0pt, right=0.6cm of ing] (mid) {};
+\node[box, fill=orange!12, minimum width=4.4cm, above=0.55cm of mid] (stor) {\textbf{Lớp lưu trữ (Lakehouse)}\\Object storage, lớp bảng ACID,\\tổ chức theo vùng (Medallion)};
+\node[box, fill=blue!8, minimum width=4.4cm, below=0.55cm of mid] (proc) {\textbf{Lớp xử lý (Data Pipeline)}\\Xử lý batch \& streaming,\\làm sạch, tổng hợp};
+\node[box, fill=yellow!18, minimum width=2.7cm, right=0.6cm of mid] (serv) {\textbf{Lớp phục vụ}\\Truy vấn SQL, BI,\\cảnh báo, ML};
+\node[draw, dashed, rounded corners=4pt, inner sep=8pt, fit=(stor)(proc), label={[font=\scriptsize]above:Lõi lưu trữ và xử lý của nền tảng}] (core) {};
+
+\draw[arr] (src) -- (ing);
+\draw[arr] (ing.east) -- ++(0.28,0) |- (stor.west);
+\draw[arr] (ing.east) -- ++(0.28,0) |- (proc.west);
+\draw[biarr] (proc.north) -- node[fill=white, inner sep=2pt, font=\scriptsize] {Đọc / ghi \& tinh chế theo vùng} (stor.south);
+\draw[arr] (stor.east) -- ++(0.28,0) |- (serv.west);
+\draw[darr] (proc.east) -- ++(0.28,0) |- (serv.west);
+
+\node[bar, text width=14.1cm, anchor=north] (gov) at ($(src.west |- proc.south)!0.5!(serv.east |- proc.south)+(0,-0.5cm)$) {\textbf{Lớp quản trị và vận hành xuyên suốt}: Điều phối (Orchestration) - Siêu dữ liệu \& Danh mục - Chất lượng dữ liệu \& Khả năng quan sát - Quản trị \& Bảo mật};
+\end{tikzpicture}%
+}
+\caption{Kiến trúc tham chiếu theo lớp của nền tảng dữ liệu cho phân tích dữ liệu lớn (tổng hợp từ~\cite{nist2019,ms-mdw,armbrust2021})}
+\label{fig:kien-truc-platform}
+\end{figure}
+
+Hình~\ref{fig:kien-truc-platform} cho thấy vị trí và mối quan hệ của từng lớp trong nền tảng. Nguồn dữ liệu phát sinh các sự kiện hoặc bản ghi thô và được đưa vào lớp thu nhận thông qua các kênh nạp theo lô hoặc tiếp nhận luồng kèm lớp đệm có thể phát lại. Tại lõi của nền tảng, lớp lưu trữ lakehouse (với object storage, lớp bảng ACID và cấu trúc theo vùng/Medallion) và lớp xử lý (các data pipeline chạy batch và streaming) tương tác chặt chẽ hai chiều: dữ liệu thô được lưu lại làm nguồn sự thật, qua các bước xử lý làm sạch, chuẩn hóa và tổng hợp để tinh chế qua từng vùng chất lượng tăng dần. Lớp phục vụ khai thác trực tiếp dữ liệu đã tinh chế (và cả dữ liệu chi tiết khi cần) cho truy vấn SQL, bảng điều khiển trực quan, cảnh báo và các mô hình phân tích nâng cao. Xuyên suốt toàn bộ chu trình đó là lớp quản trị và vận hành bảo đảm các pipeline chạy đúng lịch, theo dõi nguồn gốc (lineage), kiểm soát chất lượng dữ liệu và đo lường trạng thái vận hành. Như vậy, lưu trữ lakehouse (mục~\ref{sec:luu-tru-lakehouse}), data pipeline (mục~\ref{sec:pipeline}) và phục vụ cùng chất lượng dữ liệu (mục~\ref{sec:phuc-vu-quan-tri}) đều là các lớp thành phần bên trong kiến trúc nền tảng dữ liệu thống nhất này.
+
+%% ------------------------------------------------------------
+\section{Lớp lưu trữ của nền tảng: Lakehouse và kiến trúc theo vùng}
+\label{sec:luu-tru-lakehouse}
+
+Trong kiến trúc nền tảng dữ liệu ở Hình~\ref{fig:kien-truc-platform}, lớp lưu trữ giữ vai trò nền cho cả xử lý phân tích lẫn lưu giữ dữ liệu thô dài hạn. Phần này trình bày ba khía cạnh cấu thành lớp lưu trữ: sự kết hợp ưu điểm của warehouse và lake thành mô hình lakehouse, cơ chế lớp bảng mang lại giao dịch ACID, và cách tổ chức dữ liệu theo vùng tinh chế.
+
+\subsection{Data warehouse, data lake và lakehouse}
+\label{sec:dw-dl-lh}
+
+Data warehouse là hệ thống lưu trữ dữ liệu có cấu trúc, tích hợp từ nhiều nguồn và tối ưu cho truy vấn phân tích. Trong kiến trúc truyền thống, dữ liệu được nạp qua ETL và phải khớp schema xác định trước (schema-on-write), nhờ đó nhất quán và truy vấn SQL hiệu quả; đổi lại, tùy hệ thống, lưu trữ thường gắn với tính toán và dữ liệu thô hoặc bán cấu trúc phải xử lý trước khi nạp. Data lake lưu dữ liệu thô ở định dạng mở (CSV, JSON, Parquet) trên object storage rẻ, áp schema khi đọc (schema-on-read). Ở dạng thuần túy, lake thường không có giao dịch ACID trên tập file, nên ghi đồng thời có thể gây không nhất quán, nhiều file nhỏ làm chậm truy vấn và thiếu quản trị dễ biến lake thành data swamp.
+
+Nhiều tổ chức dùng cả hai: lake chứa dữ liệu thô, warehouse phục vụ báo cáo. Armbrust và cộng sự~\cite{armbrust2021} chỉ ra kiến trúc hai tầng này đòi hỏi ETL vào lake rồi ELT sang warehouse, gây phức tạp, độ trễ và thêm lỗi; nhóm tác giả nêu năm vấn đề: dữ liệu cũ, độ tin cậy thấp, chi phí cao, bị khóa nhà cung cấp và hỗ trợ hạn chế cho machine learning. Lakehouse giải quyết bằng cách đặt lớp quản lý metadata và giao dịch lên dữ liệu trong object storage, dùng định dạng mở như Parquet, cho phép cùng một bảng phục vụ BI, machine learning, streaming và batch; bài báo cho biết hiệu năng cạnh tranh với các cloud data warehouse trên TPC-DS~\cite{armbrust2021}. Đây là bài quan điểm của nhóm thuộc Databricks nên cần đối chiếu với các khảo sát độc lập như Harby và Zulkernine~\cite{harby2022} cùng nghiên cứu so sánh thực nghiệm của Jain và cộng sự~\cite{jain2023}.
+
+\begin{table}[H]
+\centering
+\caption{So sánh khái quát data warehouse, data lake và lakehouse}
+\label{tab:so-sanh-dw-dl-lh}
+\small
+\begin{tabularx}{\textwidth}{|L{2.6cm}|Y|Y|Y|}
+\hline
+\textbf{Tiêu chí} & \textbf{Data warehouse} & \textbf{Data lake} & \textbf{Lakehouse} \\
+\hline
+Dữ liệu và schema & Có cấu trúc; thường schema-on-write & Mọi loại, thường thô; schema-on-read & Mọi loại; kiểm soát schema ở lớp bảng \\
+\hline
+Lưu trữ & Tùy hệ thống; có thể gắn với tính toán, định dạng riêng & Định dạng mở trên object storage & Định dạng mở trên object storage, tách lưu trữ và tính toán \\
+\hline
+Giao dịch ACID & Thường có & Thường không có trên tập file thuần túy & Có, nhờ lớp bảng \\
+\hline
+Streaming và batch & Tùy hệ thống & Thường cần thành phần riêng & Dùng chung trên một bảng \\
+\hline
+Rủi ro chính & Chi phí, khó di chuyển dữ liệu & Chất lượng, nhất quán dữ liệu & Độ phức tạp vận hành \\
+\hline
+\end{tabularx}
+\\[2pt]
+{\footnotesize Nguồn: tổng hợp từ~\cite{armbrust2021,harby2022} và kiến thức nền; các nhận định mang tính khái quát, khác nhau tùy hệ thống.}
+\end{table}
+
+\subsection{Lớp bảng lakehouse: định dạng lưu trữ và ACID}
+\label{sec:luu-tru-acid}
+
+Dữ liệu lakehouse thường lưu bằng Parquet (định dạng cột, nén tốt, chỉ đọc cột cần thiết) trên object storage. Object store thực chất là key-value store, không đảm bảo nhất quán giữa nhiều khóa, nên đạt ACID và hiệu năng cao trên đó là khó; các định dạng bảng được tạo ra để giải quyết vấn đề này~\cite{armbrust2020}.
+
+Delta Lake lưu trạng thái bảng trong thư mục nhật ký giao dịch \texttt{\_delta\_log}: một chuỗi commit đánh số tăng dần, mỗi commit là danh sách hành động áp lên phiên bản trước để tạo phiên bản kế tiếp, gồm thêm hoặc xóa file dữ liệu (\texttt{add}, \texttt{remove}), đổi metadata (\texttt{metaData}), đổi phiên bản giao thức (\texttt{protocol}) và ghi tiến độ ứng dụng (\texttt{txn}) phục vụ ghi idempotent~\cite{armbrust2020,deltaprotocol}. Trạng thái bảng được dựng lại bằng cách phát lại các hành động; để không phải đọc lại toàn bộ log, hệ thống định kỳ tạo checkpoint là bản tóm lược các hành động không dư thừa, có thể lưu dưới dạng Parquet~\cite{armbrust2020,deltaprotocol}. Nhiều tiến trình ghi được điều phối theo cơ chế đồng thời lạc quan: ghi dữ liệu trước rồi mới thêm commit, xung đột thì thử lại~\cite{deltaprotocol}. Thiết kế này mang lại ACID, time travel và thao tác metadata nhanh hơn liệt kê file; thống kê nhỏ nhất, lớn nhất của từng file giúp bỏ qua file không liên quan khi truy vấn~\cite{armbrust2020}.
+
+Ghi streaming liên tục tạo nhiều file nhỏ làm chậm truy vấn; mẫu xử lý phổ biến là ghi các object nhỏ với độ trễ thấp rồi gộp có giao dịch thành object lớn (compaction)~\cite{armbrust2020}. Phân vùng theo ngày hoặc trạm giúp bỏ qua dữ liệu không liên quan nhưng phân vùng quá mịn lại tạo thêm file nhỏ. Bảng cũng kiểm soát schema khi ghi và cho phép schema evolution: thêm cột mới (ví dụ thêm loại cảm biến) mà không viết lại dữ liệu cũ, bản ghi cũ có giá trị rỗng ở cột mới.
+
+Jain và cộng sự~\cite{jain2023} so sánh thiết kế và hiệu năng của Delta Lake, Apache Hudi và Apache Iceberg (bộ benchmark LHBench) theo các trục như cách lưu và truy vấn metadata, cơ chế giao dịch; chẳng hạn Delta Lake và Hudi có thể truy vấn metadata bằng một job song song để lập kế hoạch nhanh với bảng lớn nhưng có thể tăng độ trễ. Uber dùng Hudi còn Netflix dùng Iceberg cho hệ thống phân tích~\cite{jain2023}.
+
+\subsection{Kiến trúc Medallion và kiến trúc theo vùng}
+\label{sec:medallion}
+
+Medallion tổ chức dữ liệu lakehouse thành các lớp có chất lượng tăng dần: Bronze giữ dữ liệu thô ở định dạng gốc, kiểm tra tối thiểu, nên lưu hầu hết trường dạng chuỗi hoặc nhị phân để không mất dữ liệu khi schema nguồn đổi; Silver làm sạch, loại trùng và chuẩn hóa (không nên ghi thẳng vào Silver từ bước thu nhận); Gold chứa dữ liệu tổng hợp theo mô hình chiều phục vụ báo cáo~\cite{databricks-medallion}. Đây là tài liệu thiết kế của nhà cung cấp và là thực hành khuyến nghị, không bắt buộc. Giữ dữ liệu thô ở Bronze cho phép chạy lại các bước sau khi sửa quy tắc, và tách lớp giúp khoanh vùng lỗi.
+
+\label{sec:zone-ly-thuyet}
+Trong thực tế, ba lớp này thường được gọi là ba vùng (zone): Bronze (Raw), Silver (Enriched) và Gold (Curated)~\cite{fabric-medallion}; Microsoft khuyến nghị tối thiểu ba vùng, tức không phải số vùng cố định~\cite{ms-mdw}, và các pipeline lớn thường thêm vùng landing nhận dữ liệu thô (ví dụ file từ hệ thống ngoài) trước khi nạp vào Bronze~\cite{databricks-deploy}. Ngoài trục tinh chế dữ liệu, kiến trúc thực tế thường có các thành phần ngang như vùng cách ly bản ghi lỗi, dữ liệu tham chiếu dùng chung, siêu dữ liệu vận hành và lớp phục vụ (tổng hợp từ thực hành phổ biến, không phải quy định của một chuẩn). Vì vậy Medallion nên được hiểu là trục tinh chế bên trong một kiến trúc theo vùng đặt tại lớp lưu trữ của nền tảng dữ liệu; số vùng và quy tắc của từng vùng do bài toán và phạm vi quyết định.
+
+%% ------------------------------------------------------------
+\section{Lớp thu nhận và xử lý: Data pipeline và xử lý luồng}
+\label{sec:pipeline}
+
+Nếu lớp lưu trữ ở mục~\ref{sec:luu-tru-lakehouse} định nghĩa nơi và cách thức dữ liệu được giữ bền vững theo từng vùng, thì lớp thu nhận và lớp xử lý (thực thi thông qua các data pipeline) là động lực đưa dữ liệu đi qua các vùng đó trong nền tảng (Hình~\ref{fig:kien-truc-platform}).
+
+\subsection{Khái niệm, batch và streaming}
+
+Data pipeline là chuỗi bước tự động đưa dữ liệu từ nguồn đến nơi sử dụng, gồm các lớp chức năng: thu nhận (ingestion), xử lý và biến đổi, lưu trữ, phục vụ (serving), điều phối (orchestration; lập lịch, quản lý phụ thuộc, thử lại, chạy bù) và giám sát, truy vết (lineage), phục hồi lỗi. Xử lý batch tính trên tập hữu hạn theo lịch, đơn giản nhưng độ trễ cao; xử lý streaming tính liên tục trên dữ liệu đến, độ trễ thấp nhưng phải xử lý dữ liệu đến trễ, sai thứ tự và trùng lặp. Kiến trúc Lambda gồm ba lớp batch, speed và serving nên cùng một logic phải cài đặt hai lần; kiến trúc Kappa của Kreps (2014) chỉ giữ xử lý luồng và serving, tính lại khi mã xử lý đổi~\cite{ericsson-lambda-kappa}. Lakehouse thu hẹp sự đối lập này vì một bảng dùng chung có thể vừa là đích ghi của luồng vừa là nguồn đọc của batch~\cite{armbrust2020}.
+
+\subsection{Ngữ nghĩa giao nhận và idempotency}
+\label{sec:ngu-nghia}
+
+Có ba mức giao nhận: at-most-once (có thể mất), at-least-once (không mất, có thể trùng) và exactly-once. Trong hệ phân tán, exactly-once thường nghĩa là kết quả cuối cùng như thể mỗi bản ghi được xử lý một lần, đạt bằng at-least-once cộng xử lý idempotent hoặc giao dịch, không phải mỗi thông điệp truyền đúng một lần~\cite{kleppmann2017}. Bảo đảm đầu - cuối là tính chất của cả chuỗi, không của một thành phần; vì vậy cần khóa nghiệp vụ để khử trùng lặp và các bước ghi idempotent (chạy lại cùng đầu vào cho cùng kết quả).
+
+\subsection{MQTT, Kafka và Spark Structured Streaming}
+\label{sec:mqtt-kafka-spark}
+
+MQTT là giao thức nhẹ theo mô hình publish/subscribe cho thiết bị IoT: thiết bị gửi thông điệp tới topic phân cấp trên broker, bên quan tâm đăng ký topic để nhận. Giao thức có ba mức QoS: tối đa một lần, ít nhất một lần và đúng một lần (bắt tay PUBLISH, PUBREC, PUBREL, PUBCOMP)~\cite{mqtt5}. QoS~2 chỉ đảm bảo exactly-once trong phạm vi một chặng MQTT, không đảm bảo một bản ghi duy nhất từ cảm biến đến lakehouse. Apache Kafka là nền tảng log phân tán: thông điệp ghi nối tiếp vào các partition của topic, được giữ theo thời gian cấu hình, nhiều consumer đọc độc lập và đọc lại từ offset bất kỳ, nên phù hợp làm lớp đệm có thể phát lại; Kafka có producer idempotent và giao dịch cho exactly-once trong phạm vi Kafka. Hai công nghệ thường ghép: thiết bị gửi qua MQTT, bộ chuyển tiếp ghi vào Kafka~\cite{miletic2023}. Spark Structured Streaming coi luồng như bảng được thêm dòng liên tục, xử lý theo lô nhỏ, dùng checkpoint ghi tiến độ và hỗ trợ cửa sổ, watermark. Không nên khẳng định Spark cùng Delta tự động bảo đảm exactly-once cho cả pipeline: Spark chỉ đạt exactly-once đầu - cuối khi nguồn phát lại được, có checkpoint và đích ghi idempotent~\cite{spark-ss}; Delta hỗ trợ ghi giao dịch và hành động \texttt{txn} nhưng bảo đảm còn phụ thuộc thiết kế pipeline; với \texttt{foreachBatch} mặc định chỉ là at-least-once nếu chưa chống trùng~\cite{spark-ss,deltaprotocol}.
+
+\begin{table}[H]
+\centering
+\caption{Bảo đảm giao nhận theo từng chặng của chuỗi dữ liệu}
+\label{tab:chang-giao-nhan}
+\small
+\begin{tabularx}{\textwidth}{|L{3.0cm}|Y|Y|}
+\hline
+\textbf{Chặng} & \textbf{Cơ chế bảo đảm} & \textbf{Giới hạn cần lưu ý} \\
+\hline
+Thiết bị $\to$ broker MQTT & QoS 0, 1 hoặc 2~\cite{mqtt5} & QoS 2 chỉ trong một chặng; thiết bị gửi lại cùng phép đo vẫn tạo bản ghi trùng \\
+\hline
+Broker MQTT $\to$ Kafka & Phụ thuộc cách chuyển tiếp & Có thể trùng khi chuyển tiếp thử lại \\
+\hline
+Kafka $\to$ Spark & Offset, checkpoint, nguồn phát lại được~\cite{spark-ss} & Cần lưu giữ đủ lâu; mất checkpoint là mất tiến độ \\
+\hline
+Spark $\to$ bảng lakehouse & Ghi giao dịch, ghi idempotent~\cite{deltaprotocol,spark-ss} & \texttt{foreachBatch} có thể thực thi lại nếu chưa chống trùng \\
+\hline
+Toàn chuỗi & Khóa duy nhất của bản ghi, khử trùng lặp & Là tính chất của cả chuỗi, không của một thành phần \\
+\hline
+\end{tabularx}
+\end{table}
+
+%% ------------------------------------------------------------
+\section{Lớp phục vụ và lớp quản trị vận hành nền tảng}
+\label{sec:phuc-vu-quan-tri}
+
+\subsection{Lớp phục vụ và khai thác dữ liệu phân tích}
+\label{sec:serving-ly-thuyet}
+
+Lớp phục vụ (serving) là điểm giao tiếp ngoài cùng của nền tảng dữ liệu, chuyển dữ liệu đã tinh chế thành giá trị sử dụng cho người dùng và các hệ thống hạ nguồn (Hình~\ref{fig:kien-truc-platform}). Nhờ tách biệt tính toán và lưu trữ trên định dạng mở cùng lớp metadata của bảng lakehouse, động cơ truy vấn SQL phân tán có thể đọc trực tiếp các bảng ở lớp lưu trữ mà không cần sao chép dữ liệu sang một kho dữ liệu độc quyền riêng~\cite{armbrust2021,harby2022}. Cơ chế thống kê theo file và phân vùng của lớp bảng giúp giảm lượng dữ liệu phải quét cho các truy vấn tương tác. Trên nền giao diện SQL và mô hình chiều thống nhất, lớp phục vụ đáp ứng đồng thời nhiều hình thức khai thác: bảng điều khiển trực quan (dashboard) theo dõi diễn biến, truy vấn tự phục vụ, cơ chế cảnh báo ngưỡng gần thời gian thực và khả năng cấp dữ liệu nhất quán cho các bài toán phân tích nâng cao hoặc học máy.
+
+\subsection{Chất lượng dữ liệu, điều phối và khả năng quan sát}
+\label{sec:chat-luong-du-lieu}
+
+Trên trục quản trị và vận hành xuyên suốt của nền tảng (Hình~\ref{fig:kien-truc-platform}), điều phối (orchestration) quản lý lịch chạy, thứ tự phụ thuộc giữa các tác vụ, thử lại khi lỗi và tái xử lý theo khoảng thời gian, trong khi siêu dữ liệu vận hành giúp theo dõi trạng thái từng lần thực thi. Bên cạnh đó, cần phân biệt ba khái niệm gắn với độ tin cậy dữ liệu: kiểm tra chất lượng là phát hiện dữ liệu không đạt bằng các quy tắc khai báo; làm sạch là sửa, loại bỏ hoặc gắn cờ dữ liệu có vấn đề; quan sát hệ thống (observability) là hiểu trạng thái pipeline qua các tín hiệu như độ trễ, thông lượng, số lỗi, nhật ký và nguồn gốc dữ liệu (lineage). Dữ liệu cảm biến IoT có các lỗi điển hình: giá trị thiếu, ngoại lệ, giá trị kẹt, trôi số liệu, mất kết nối, gói trùng, đến trễ hoặc sai thứ tự~\cite{kersting2017}, nên chất lượng phải được kiểm soát ở nhiều lớp từ thu nhận đến phục vụ.
+
+\begin{table}[H]
+\centering
+\caption{Các chỉ số chất lượng dữ liệu và vận hành pipeline}
+\label{tab:chi-so-chat-luong}
+\small
+\begin{tabularx}{\textwidth}{|L{3.0cm}|Y|}
+\hline
+\textbf{Chỉ số} & \textbf{Ý nghĩa và cách đo điển hình} \\
+\hline
+Completeness (đầy đủ) & Tỉ lệ số bản ghi nhận được trên số bản ghi kỳ vọng theo tần suất lấy mẫu \\
+\hline
+Validity (hợp lệ) & Tỉ lệ bản ghi nằm trong miền giá trị, kiểu và định dạng cho phép \\
+\hline
+Uniqueness (duy nhất) & Số bản ghi trùng khóa duy nhất \\
+\hline
+Consistency (nhất quán) & Đối chiếu số liệu giữa các lớp hoặc với tham chiếu \\
+\hline
+Freshness (độ mới) & Khoảng cách từ event time của bản ghi mới nhất đến hiện tại \\
+\hline
+Latency (độ trễ) & Thời gian từ lúc sinh dữ liệu đến khi sẵn sàng sử dụng (phân vị) \\
+\hline
+Throughput (thông lượng) & Số bản ghi hoặc byte xử lý mỗi giây \\
+\hline
+\end{tabularx}
+\end{table}
+
+%% ------------------------------------------------------------
+\section{Mô hình hóa dữ liệu và dữ liệu chuỗi thời gian}
+\label{sec:mo-hinh-du-lieu}
+
+Để các lớp lưu trữ tinh chế và lớp phục vụ trong nền tảng hỗ trợ truy vấn phân tích nhất quán và hiệu quả, dữ liệu cần được mô hình hóa phù hợp với đặc thù của phép đo chuỗi thời gian.
+
+\subsection{Mô hình chiều}
+
+Mô hình chiều của Kimball~\cite{kimball2013} tổ chức dữ liệu phân tích thành bảng fact (sự kiện đo lường, mỗi dòng ứng với một đơn vị chi tiết gọi là grain) và bảng dimension (ngữ cảnh như thời gian, địa điểm, thiết bị). Thiết kế theo bốn quyết định theo thứ tự: chọn quy trình nghiệp vụ, khai báo grain, xác định dimension và xác định fact; grain phải chốt trước. Sơ đồ hình sao (một fact ở giữa, các dimension xung quanh) cho truy vấn đơn giản và nhanh; dimension thay đổi theo thời gian xử lý bằng slowly changing dimension loại~2 (giữ nhiều dòng với khoảng hiệu lực)~\cite{kimball2013}.
+
+Measure được phân loại theo khả năng cộng dồn: additive, semi-additive và non-additive~\cite{kimball2013}. Dữ liệu quan trắc môi trường chủ yếu không cộng được: nồng độ, AQI và nhiệt độ không được cộng qua thời gian hay qua trạm; phải chọn phép tổng hợp phù hợp (trung bình, cực đại) hoặc tính AQI theo quy định của chuẩn.
+
+\begin{table}[H]
+\centering
+\caption{Phép tổng hợp thường dùng cho các đại lượng quan trắc}
+\label{tab:tong-hop}
+\small
+\begin{tabularx}{\textwidth}{|L{4.2cm}|L{3.2cm}|Y|}
+\hline
+\textbf{Đại lượng} & \textbf{Tính cộng} & \textbf{Phép tổng hợp thường dùng} \\
+\hline
+Nồng độ (\pmhai, \pmmuoi, CO, \noxd, \sox, \ozone) & Không cộng được & Trung bình theo cửa sổ; cực đại theo quy định của chuẩn AQI \\
+\hline
+Chỉ số AQI & Không cộng được & Tính theo quy định của chuẩn; không lấy trung bình AQI giờ thay cho AQI ngày \\
+\hline
+Nhiệt độ, độ ẩm, áp suất, tốc độ gió & Không cộng được & Trung bình, nhỏ nhất, lớn nhất \\
+\hline
+Hướng gió & Đại lượng góc & Trung bình vector \\
+\hline
+Lượng mưa & Cộng được theo thời gian & Tổng theo cửa sổ \\
+\hline
+\end{tabularx}
+\\[2pt]
+{\footnotesize Nguồn: tổng hợp từ kiến thức nền; phép tính AQI theo~\cite{tcmt1459}.}
+\end{table}
+
+\subsection{Dữ liệu chuỗi thời gian}
+\label{sec:chuoi-thoi-gian}
+
+Mỗi phép đo cần dấu thời gian; phân biệt event time (lúc cảm biến đo), thời điểm nhận và thời điểm xử lý. Phân tích phản ánh hiện tượng thực tế phải dựa trên event time. Nên ghi timestamp theo ISO~8601 kèm múi giờ, lưu thống nhất (ví dụ UTC) rồi chuyển sang giờ địa phương khi tính chỉ số theo ngày. Phép tổng hợp dùng cửa sổ (tumbling hoặc sliding) và cửa sổ phải khớp định nghĩa của chỉ số (ví dụ trung bình 8 giờ là cửa sổ trượt). Dữ liệu có thể thiếu, không đều, đến trễ hoặc sai thứ tự; watermark ước lượng thời điểm sau đó coi như không còn dữ liệu trễ của một cửa sổ, là sự đánh đổi giữa độ đầy đủ và độ trễ~\cite{akidau2015}. Gói trùng được loại bằng khóa duy nhất của phép đo (ví dụ mã trạm cùng event time).
+
+%% ------------------------------------------------------------
+\section{Chất lượng không khí và chỉ số AQI}
+\label{sec:aqi}
+
+Hệ thống theo dõi bụi mịn \pmhai{}, \pmmuoi{} (\ugm) và các khí CO, \noxd, \sox, \ozone, cùng thông số thời tiết (nhiệt độ, độ ẩm, áp suất, tốc độ và hướng gió, lượng mưa). Thông số thời tiết không vào công thức AQI nhưng giúp giải thích biến động. Cần phân biệt dữ liệu quan trắc (đo thực tế) với dữ liệu dự báo (chu kỳ cập nhật và độ tin cậy khác nhau, không trộn trong cùng cột) và đồng bộ múi giờ, cửa sổ khi kết hợp hai nguồn.
+
+\subsection{VN\_AQI theo Quyết định 1459/QĐ-TCMT}
+
+\vnaqi{} được tính theo Hướng dẫn kỹ thuật ban hành kèm Quyết định 1459/QĐ-TCMT ngày 12/11/2019 của Tổng cục Môi trường từ dữ liệu của trạm quan trắc tự động, liên tục~\cite{tcmt1459}. Dữ liệu đưa vào tính phải đã loại giá trị sai lệch và qua quy trình kiểm soát chất lượng; các thông số gồm \sox, CO, \noxd, \ozone, \pmmuoi{} và \pmhai{}, bắt buộc có ít nhất một trong hai thông số bụi. AQI cuối là giá trị lớn nhất của các chỉ số thông số, làm tròn thành số nguyên; \vnaqi{} gồm AQI giờ ($\mathrm{AQI}_h$) và AQI ngày ($\mathrm{AQI}_d$), dùng giá trị trung bình 1 giờ, 8 giờ và 24 giờ~\cite{tcmt1459}.
+
+Với \pmhai{} và \pmmuoi{}, AQI giờ dùng giá trị Nowcast, trung bình có trọng số của 12 giá trị trung bình 1 giờ gần nhất $c_1,\ldots,c_{12}$ ($c_1$ là giờ hiện tại)~\cite{tcmt1459,thanh2021}:
+\begin{equation}
+  w^{*} = \frac{c_{\min}}{c_{\max}}, \quad
+  w =
+  \begin{cases}
+    \tfrac{1}{2}, & w^{*} \le \tfrac{1}{2},\\[2pt]
+    w^{*}, & w^{*} > \tfrac{1}{2},
+  \end{cases}
+  \qquad
+  \mathrm{Nowcast} = \frac{\sum_{i=1}^{12} w^{\,i-1}\, c_i}{\sum_{i=1}^{12} w^{\,i-1}}.
+  \label{eq:nowcast}
+\end{equation}
+Nếu $c_i$ không có giá trị thì trọng số bằng 0; chỉ tính được Nowcast khi có ít nhất 2 trong 3 giá trị $c_1, c_2, c_3$~\cite{tcmt1459}. Với mỗi thông số $x$, nồng độ $C$ nằm giữa $BP_i$ và $BP_{i+1}$ (Bảng~\ref{tab:vn-bp}) thì
+\begin{equation}
+  \mathrm{AQI}_x = \frac{I_{i+1} - I_i}{BP_{i+1} - BP_i}\,\bigl(C - BP_i\bigr) + I_i,
+  \label{eq:aqi-x}
+\end{equation}
+trong đó $C$ là trung bình 1 giờ của \sox, CO, \noxd, \ozone{} (cột ngưỡng 1 giờ) và là Nowcast của bụi.
+
+\begin{table}[H]
+\centering
+\caption{Giá trị $BP_i$ theo thông số trong \vnaqi{} (đơn vị: \ugm)}
+\label{tab:vn-bp}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{|c|c|r|r|r|r|r|r|r|}
+\hline
+$i$ & $I_i$ & \ozone{} (1 giờ) & \ozone{} (8 giờ) & CO & \sox & \noxd & \pmmuoi & \pmhai \\
+\hline
+1 & 0   & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\
+\hline
+2 & 50  & 160 & 100 & 10.000 & 125 & 100 & 50 & 25 \\
+\hline
+3 & 100 & 200 & 120 & 30.000 & 350 & 200 & 150 & 50 \\
+\hline
+4 & 150 & 300 & 170 & 45.000 & 550 & 700 & 250 & 80 \\
+\hline
+5 & 200 & 400 & 210 & 60.000 & 800 & 1.200 & 350 & 150 \\
+\hline
+6 & 300 & 800 & 400 & 90.000 & 1.600 & 2.350 & 420 & 250 \\
+\hline
+7 & 400 & 1.000 & - & 120.000 & 2.100 & 3.100 & 500 & 350 \\
+\hline
+8 & 500 & $\ge$1.200 & - & $\ge$150.000 & $\ge$2.630 & $\ge$3.850 & $\ge$600 & $\ge$500 \\
+\hline
+\end{tabular}
+\\[2pt]
+{\footnotesize Nguồn: Bảng 2 của Quyết định 1459/QĐ-TCMT~\cite{tcmt1459}. Mức $i=8$ ứng với chỉ số 500.}
+\end{table}
+
+$\mathrm{AQI}_d$ dùng các giá trị sau~\cite{tcmt1459}: trung bình 24 giờ cho \pmhai{} và \pmmuoi{}; trung bình 1 giờ lớn nhất trong ngày cho \sox, CO, \noxd; với \ozone{} là trung bình 1 giờ lớn nhất và trung bình 8 giờ lớn nhất trong ngày (không tính theo 8 giờ khi giá trị này lớn hơn 400~\ugm{}). Trung bình 8 giờ là trung bình của 8 giá trị trung bình giờ liên tiếp; trung bình 24 giờ là trung bình các giá trị giờ có nhãn từ 01:00 đến 00:00 hôm sau (văn bản không định nghĩa rõ nhãn giờ gán cho đầu hay cuối khoảng nên cần quy ước khi thiết kế). Công thức nội suy là \eqref{eq:aqi-x}. Trong phạm vi văn bản đọc được, quy định về số mẫu tối thiểu chỉ nêu cho Nowcast; không có tỉ lệ dữ liệu tối thiểu cho trung bình giờ hay ngày, là điểm phải quy ước ở thiết kế.
+
+\begin{table}[H]
+\centering
+\caption{Các mức \vnaqi{} và màu tương ứng}
+\label{tab:vn-muc}
+\small
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Khoảng AQI} & \textbf{Chất lượng không khí} & \textbf{Màu} \\
+\hline
+0 - 50 & Tốt & Xanh \\
+\hline
+51 - 100 & Trung bình & Vàng \\
+\hline
+101 - 150 & Kém & Da cam \\
+\hline
+151 - 200 & Xấu & Đỏ \\
+\hline
+201 - 300 & Rất xấu & Tím \\
+\hline
+301 - 500 & Nguy hại & Nâu \\
+\hline
+\end{tabular}
+\\[2pt]
+{\footnotesize Nguồn: Bảng 1 của Quyết định 1459/QĐ-TCMT~\cite{tcmt1459}.}
+\end{table}
+
+US EPA có hệ thống AQI riêng và đã cập nhật ngưỡng \pmhai{} từ ngày 6/5/2024 (ngưỡng nhóm Good giảm từ 12,0 xuống 9,0~\ugm)~\cite{epa2024}. Thang, bảng ngưỡng và cách lấy trung bình của hai hệ thống khác nhau nên không dùng cách tính của Mỹ thay cho \vnaqi{}.
+
+%% ------------------------------------------------------------
+\section{Các nghiên cứu liên quan}
+\label{sec:lien-quan}
+
+\begin{table}[H]
+\centering
+\caption{Một số công trình liên quan}
+\label{tab:lien-quan}
+\small
+\begin{tabularx}{\textwidth}{|L{3.2cm}|Y|Y|}
+\hline
+\textbf{Công trình} & \textbf{Nội dung chính} & \textbf{Điểm liên quan} \\
+\hline
+Miletić và cộng sự (2023)~\cite{miletic2023} & Mô hình hóa truyền luồng dữ liệu IoT vào Kafka qua MQTT cho giám sát chất lượng không khí đô thị & Cách ghép MQTT với Kafka \\
+\hline
+Kersting và cộng sự (2017)~\cite{kersting2017} & Kiến trúc IoT cho dữ liệu ô nhiễm không khí dạng luồng, xử lý dữ liệu thiếu và đồng bộ & Lỗi của dữ liệu cảm biến dạng luồng \\
+\hline
+Jesi, Odorizzi, Mazzini (2025)~\cite{jesi2025} & Pipeline Emilia Romagna Air Quality: Kafka thu thập, Spark biến đổi và kiểm tra, ghi vào data lake dùng Iceberg & Chuỗi công nghệ và kiểm tra chất lượng gần với đề tài \\
+\hline
+Vũ Vân Thanh và cộng sự (2021)~\cite{thanh2021} & Hệ thống IoT quan trắc, tính \vnaqi{} giờ (có Nowcast) theo Quyết định 1459, gửi dữ liệu mỗi giờ & Hiện thực hóa \vnaqi{} trong nước \\
+\hline
+\end{tabularx}
+\end{table}
+
+Các công trình trên tập trung vào thu thập, truyền tải và xử lý dữ liệu; một số đã dùng data lake dựa trên định dạng bảng mở~\cite{jesi2025}, còn công trình trong nước~\cite{thanh2021} dừng ở hệ thống quan trắc và tính \vnaqi{} với tần suất gửi thấp. Nhìn ở góc độ nền tảng dữ liệu phân tích dữ liệu lớn, các công trình này mới tiếp cận ở mức một số lớp thành phần riêng lẻ, chưa đi sâu kết hợp đầy đủ từ thu nhận luồng có lớp đệm, lưu trữ lakehouse đa vùng, điều phối và giám sát chất lượng dữ liệu đến phục vụ truy vấn SQL. Trong các kết quả đã tìm được, cũng chưa thấy công trình nào đặt trọng tâm vào đánh giá khả năng mở rộng của một nền tảng dữ liệu hoàn chỉnh dựa trên kiến trúc lakehouse cho dữ liệu chất lượng không khí; đây là nhận định sơ bộ cần kiểm tra thêm.
+
+%% ------------------------------------------------------------
+\section{Tổng kết chương}
+
+Chương này đã hệ thống hóa khung lý thuyết ở cấp độ nền tảng dữ liệu cho phân tích dữ liệu lớn, cho thấy sự phát triển tiếp từ kiến trúc DW/BI truyền thống sang nền tảng hợp nhất dựa trên lakehouse với các lớp từ thu nhận, lưu trữ, xử lý, phục vụ đến quản trị và vận hành xuyên suốt. Bên trong nền tảng đó, lớp lưu trữ kết hợp object storage với lớp bảng ACID và trục tinh chế Medallion trong kiến trúc theo vùng; lớp thu nhận và xử lý dựa trên data pipeline tin cậy với cơ chế idempotency, phát lại và phân tích ngữ nghĩa giao nhận theo từng chặng; lớp phục vụ khai thác trực tiếp bảng mở song hành với điều phối, kiểm soát chất lượng dữ liệu và khả năng quan sát. Về mặt dữ liệu và miền ứng dụng, mô hình chiều đòi hỏi chọn grain và phép tổng hợp phù hợp tính không cộng được của đại lượng môi trường, dữ liệu chuỗi thời gian đặt ra bài toán event time, cửa sổ và dữ liệu trễ, còn \vnaqi{} tuân theo các quy tắc riêng của Quyết định 1459/QĐ-TCMT. Các cơ sở lý thuyết này là nền tảng cho việc phân tích và thiết kế hệ thống ở Chương~\ref{chap:phan-tich-thiet-ke}.

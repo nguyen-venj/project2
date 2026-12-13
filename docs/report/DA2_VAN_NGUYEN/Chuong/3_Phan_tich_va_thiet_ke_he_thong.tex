@@ -11,10 +11,10 @@
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \emergencystretch=3em
 
-\chapter{Phân tích và thiết kế hệ thống}
+\chapter{PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG}
 \label{chap:phan-tich-thiet-ke}
 
-Chương này phát biểu bài toán, phân tích yêu cầu và áp dụng phương pháp thiết kế đã chọn để thiết kế hệ thống ở mức logic: kiến trúc theo vùng lấy Medallion làm trục tinh chế dữ liệu và mô hình chiều của Kimball, cùng các nguyên lý pipeline ở Chương~\ref{chap:co-so-ly-thuyet}. Việc lựa chọn giải pháp kỹ thuật cụ thể và triển khai được trình bày ở Chương~\ref{chap:trien-khai}; kiểm thử và đánh giá được trình bày ở Chương~4.
+Chương này phát biểu bài toán, phân tích yêu cầu và áp dụng phương pháp thiết kế đã chọn để thiết kế hệ thống ở mức logic trên khung kiến trúc nền tảng dữ liệu cho phân tích dữ liệu lớn (mục~\ref{sec:data-platform}): kiến trúc theo vùng lấy Medallion làm trục tinh chế dữ liệu, mô hình chiều của Kimball và các nguyên lý pipeline ở Chương~\ref{chap:co-so-ly-thuyet}. Việc lựa chọn giải pháp kỹ thuật cụ thể và triển khai được trình bày ở Chương~\ref{chap:trien-khai}; kiểm thử và đánh giá được trình bày ở Chương~\ref{chap:kiem-thu-danh-gia}.
 
 %% ------------------------------------------------------------
 \section{Phát biểu bài toán}
@@ -100,7 +100,7 @@ NFR5 & Tuân thủ và triển khai & Tính AQI đúng \vnaqi{}; chạy được
 \end{tabularx}
 \end{table}
 
-Khối lượng dữ liệu. Với $N$ trạm và chu kỳ gửi $\Delta t$ (giây), tốc độ dữ liệu là $N/\Delta t$ bản ghi mỗi giây. Bảng~\ref{tab:kich-ban} tính cho ba kịch bản; dung lượng thô giả định mỗi gói JSON khoảng 300 byte (cần đo lại). Ở kịch bản S0 dữ liệu rất nhỏ so với khả năng của hệ quản trị thông thường; lý do chọn lakehouse là khả năng giữ dữ liệu thô, schema linh hoạt và mở rộng đến S1, S2 (mục~\ref{sec:dw-dl-lh}).
+Khối lượng dữ liệu. Với $N$ trạm và chu kỳ gửi $\Delta t$ (giây), tốc độ dữ liệu là $N/\Delta t$ bản ghi mỗi giây. Bảng~\ref{tab:kich-ban} tính cho ba kịch bản; dung lượng thô ước lượng ban đầu mỗi gói JSON khoảng 300 byte (được đo kiểm thực tế ở Chương~\ref{chap:kiem-thu-danh-gia} đạt trung bình 313,6 - 314,9 byte/gói). Ở kịch bản S0 dữ liệu rất nhỏ so với khả năng của hệ quản trị thông thường; lý do chọn lakehouse là khả năng giữ dữ liệu thô, schema linh hoạt và mở rộng đến S1, S2 (mục~\ref{sec:dw-dl-lh}).
 
 \begin{table}[H]
 \centering
@@ -129,6 +129,11 @@ Thiết kế theo quy trình sáu bước, với hai trụ cột là kiến trú
 %% ------------------------------------------------------------
 \section{Kiến trúc tổng thể}
 \label{sec:kien-truc}
+
+\subsection{Ánh xạ kiến trúc nền tảng dữ liệu}
+\label{sec:anh-xa-platform}
+
+Đối chiếu với kiến trúc tham chiếu theo lớp của nền tảng dữ liệu ở Hình~\ref{fig:kien-truc-platform} (mục~\ref{sec:kien-truc-platform}), hệ thống được thiết kế là một nền tảng phân tích dữ liệu lớn thu gọn nhưng đầy đủ các lớp chức năng từ đầu đến cuối. Cụ thể, lớp nguồn dữ liệu ứng với bộ giả lập các trạm quan trắc IoT; lớp thu nhận ứng với vùng Ingestion và Landing (kênh nhắn tin phía thiết bị, bộ chuyển tiếp và lớp đệm luồng); lớp lưu trữ ứng với hệ thống lakehouse tổ chức theo các vùng Raw (Bronze), Cleansed (Silver), Quarantine, Curated (Gold) và Reference; lớp xử lý ứng với sáu pipeline con P1 - P6 kết hợp xử lý luồng và theo lô; lớp phục vụ ứng với vùng Serving cung cấp truy vấn SQL trực tiếp, dashboard và cảnh báo; còn trục quản trị và vận hành xuyên suốt ứng với vùng Ops (điều phối lịch chạy, nhật ký vận hành, kiểm tra chất lượng dữ liệu và giám sát). Trong phạm vi nguyên mẫu chạy trên một máy cá nhân, các thành phần quản trị cấp doanh nghiệp như phân quyền chi tiết nhiều người dùng hay danh mục dữ liệu tập trung được giữ ở mức tối giản.
 
 \subsection{Mô hình vùng (zone)}
 \label{sec:zones}
@@ -163,7 +168,7 @@ Ops & vận hành & Siêu dữ liệu vận hành, kết quả kiểm tra chất
 \end{tabularx}
 \end{table}
 
-Phạm vi đồ án: vùng Landing là vùng logic: dữ liệu đến từ một nguồn dạng luồng nên lớp đệm luồng đảm nhiệm vai trò landing, không có landing dạng file (landing vật lý là hướng mở rộng nếu còn thời gian). Các vùng Quarantine, Reference, Ops là các bảng nhỏ trong cùng lakehouse; không xây vùng thử nghiệm, không chia theo miền nghiệp vụ. Bảng \texttt{raw.telemetry} chỉ có một tiến trình ghi, còn \texttt{cleansed.telemetry} có hai (P2 và P5), là điểm cần kiểm chứng khi triển khai.
+Phạm vi đồ án: vùng Landing là vùng logic: dữ liệu đến từ một nguồn dạng luồng nên lớp đệm luồng đảm nhiệm vai trò landing, không có landing dạng file (landing vật lý nằm ngoài phạm vi nguyên mẫu hiện tại). Các vùng Quarantine, Reference, Ops là các bảng nhỏ trong cùng lakehouse; không xây vùng thử nghiệm, không chia theo miền nghiệp vụ. Bảng \texttt{raw.telemetry} chỉ có một tiến trình ghi, còn \texttt{cleansed.telemetry} có hai (P2 và P5), là điểm cần kiểm chứng khi triển khai.
 
 \subsection{Thành phần logic và yêu cầu đối với giải pháp}
 

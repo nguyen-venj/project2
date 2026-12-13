@@ -1,0 +1,35 @@
+%% ============================================================
+%% CHƯƠNG 5. KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN
+%% ============================================================
+
+\providecommand{\vnaqi}{VN\_AQI}
+\providecommand{\pmhai}{PM\ensuremath{_{2.5}}}
+\providecommand{\pmmuoi}{PM\ensuremath{_{10}}}
+\providecommand{\noxd}{NO\ensuremath{_2}}
+\providecommand{\sox}{SO\ensuremath{_2}}
+\providecommand{\ozone}{O\ensuremath{_3}}
+\providecommand{\ugm}{\ensuremath{\mu}g/m\ensuremath{^3}}
+
+%% ------------------------------------------------------------
+\section*{Kết quả đạt được}
+\label{sec:ket-qua-dat-duoc}
+
+Đồ án đã hoàn thành mục tiêu xây dựng một nền tảng dữ liệu phân tích dữ liệu lớn thu gọn dựa trên kiến trúc lakehouse và đường ống dữ liệu đầu - cuối cho bài toán quan trắc chất lượng không khí và thời tiết theo chuẩn Việt Nam (\vnaqi{}).
+
+Về mặt lý thuyết và kiến trúc, báo cáo đã hệ thống hóa khung kiến trúc nền tảng dữ liệu phân tích dữ liệu lớn kế thừa và phát triển tiếp từ kiến trúc DW/BI truyền thống, làm rõ vị trí của lớp lưu trữ lakehouse, lớp thu nhận - xử lý qua data pipeline, lớp phục vụ và trục quản trị vận hành xuyên suốt. Trên nền tảng lý thuyết đó, hệ thống được thiết kế theo mô hình nhiều vùng lấy Medallion làm trục tinh chế (Ingestion/Landing, Raw, Cleansed, Quarantine, Curated, Reference, Serving và Ops) kết hợp mô hình chiều Kimball cho dữ liệu chuỗi thời gian và các quy tắc tính \vnaqi{} theo Quyết định 1459/QĐ-TCMT.
+
+Về mặt triển khai kỹ thuật, toàn bộ hệ thống mã nguồn mở đã được đóng gói tái lập hoàn chỉnh bằng Docker Compose trên một máy cá nhân (trần bộ nhớ WSL2 xấp xỉ 3,69 GiB RAM), gồm bộ giả lập IoT có hạt giống tái lập và khả năng nén thời gian; luồng thu nhận MQTT Mosquitto QoS 1 qua bridge xác nhận thủ công vào Apache Kafka KRaft; sáu pipeline con P1 - P6 trên PySpark 4.0.1 và Delta Lake 4.0.1 lưu trên kho đối tượng SILO S3; bộ điều phối bảy DAG trên Apache Airflow; lớp truy vấn SQL trực tiếp bằng Trino 476 (16 bảng và 10 view); dashboard Grafana 11.6.0 (23 panel gồm bản đồ 5 quận theo đúng bảng màu chuẩn \vnaqi{}, diễn biến thời gian - thời tiết, xếp hạng trạm và bảng giám sát) kèm 5 quy tắc cảnh báo tự động; cùng bộ kiểm tra chất lượng dữ liệu khai báo (28 quy tắc) và hệ thống thu thập 135 chỉ số giám sát thuộc 7 nhóm.
+
+Về mặt kiểm thử và đánh giá định lượng, hệ thống đạt 69/69 bài kiểm thử tự động (100\%) và 28/28 quy tắc chất lượng dữ liệu trên dữ liệu vận hành với 0 gói bị mất và 0 trùng khóa nghiệp vụ. Các thực nghiệm mở rộng tải (S0, S1, S2) chứng minh luồng thu nhận đạt 100,94 bản ghi/giây ở quy mô 50 trạm với chu kỳ 0,5 giây (gấp 100 lần tải cơ sở), đạt tỉ số nén 4,19x tại Silver ở S2 và tốc độ truy vấn Silver trên Trino nhanh hơn 7,72 lần so với phân tích trực tiếp JSON tại Raw. Thực nghiệm bảo trì giảm 93,33\% số tệp nhỏ, tăng tốc truy vấn quét toàn bảng tới 3,78 lần, và thực nghiệm tiến hóa lược đồ xác nhận khả năng mở rộng từ 25 lên 27 cột kèm nạp bù không mất mát từ vùng Raw.
+
+%% ------------------------------------------------------------
+\section*{Hạn chế của đồ án}
+\label{sec:han-che}
+
+Bên cạnh các kết quả đạt được, đồ án vẫn còn một số hạn chế gắn với phạm vi nghiên cứu và điều kiện phần cứng một máy cá nhân. Thứ nhất, nguồn dữ liệu đầu vào sử dụng bộ giả lập thay cho cảm biến vật lý thực tế hoặc trạm quan trắc ngoài thực địa, nên chưa phản ánh đầy đủ các tình huống nhiễu phần cứng đặc thù và vấn đề hiệu chuẩn cảm biến dài hạn. Thứ hai, toàn bộ cụm dịch vụ chạy ở chế độ đơn nút (Kafka một broker, Spark local, Airflow \texttt{SequentialExecutor}) trên trần RAM 3,69 GiB của WSL2; quy tắc một Spark driver ghi đồng thời vào mỗi bảng Delta trên SILO S3 buộc các job batch phải chạy tuần tự hoặc tạm dừng tác vụ streaming trùng bảng đích, chưa kiểm chứng cơ chế khóa phân tán nhiều driver trên cụm lớn. Thứ ba, các thành phần quản trị cấp doanh nghiệp trên trục vận hành của nền tảng như phân quyền truy cập chi tiết theo vai trò, mã hóa nâng cao, danh mục dữ liệu tập trung (data catalog) liên kết nhiều miền nghiệp vụ và vùng landing dạng tệp vật lý chưa được triển khai trong nguyên mẫu này.
+
+%% ------------------------------------------------------------
+\section*{Hướng phát triển}
+\label{sec:huong-phat-trien}
+
+Từ những kết quả và hạn chế đã chỉ ra, nền tảng dữ liệu có thể tiếp tục được mở rộng theo bốn hướng chính. Thứ nhất, tích hợp nguồn dữ liệu thực tế từ trạm quan trắc tự động qua cổng IoT/MQTT chuẩn hoặc API dữ liệu quan trắc và dự báo thời tiết công khai, đồng thời bổ sung vùng landing vật lý cho dữ liệu dạng tệp lô. Thứ hai, triển khai nền tảng lên môi trường cụm phân tán (Kubernetes hoặc Spark cluster kết hợp Kafka nhiều broker và trình điều phối khóa ghi đa driver cho Delta Lake trên S3) để kiểm chứng tính sẵn sàng cao và khả năng chịu lỗi nút mạng. Thứ ba, khai thác trực tiếp kho dữ liệu sạch ở vùng Cleansed và Curated để xây dựng mô hình học máy dự báo chỉ số \vnaqi{} ngắn hạn theo giờ/ngày dựa trên lịch sử ô nhiễm kết hợp yếu tố thời tiết, đưa kết quả dự báo thành một lớp phục vụ bổ sung trên dashboard cảnh báo sớm. Thứ tư, hoàn thiện lớp quản trị nền tảng với hệ thống danh mục dữ liệu tập trung, truy vết dòng chảy dữ liệu tự động cấp cột và phân quyền truy cập theo người dùng cho lớp truy vấn Trino và Grafana.

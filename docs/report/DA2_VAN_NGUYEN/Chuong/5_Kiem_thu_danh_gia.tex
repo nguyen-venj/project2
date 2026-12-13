@@ -1,0 +1,335 @@
+%% ============================================================
+%% CHƯƠNG 4. KIỂM THỬ, THỰC NGHIỆM VÀ ĐÁNH GIÁ
+%% ============================================================
+
+\providecommand{\vnaqi}{VN\_AQI}
+\providecommand{\pmhai}{PM\ensuremath{_{2.5}}}
+\providecommand{\pmmuoi}{PM\ensuremath{_{10}}}
+\providecommand{\noxd}{NO\ensuremath{_2}}
+\providecommand{\sox}{SO\ensuremath{_2}}
+\providecommand{\ozone}{O\ensuremath{_3}}
+\providecommand{\ugm}{\ensuremath{\mu}g/m\ensuremath{^3}}
+\providecommand{\col}[1]{\texttt{\detokenize{#1}}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\emergencystretch=3em
+
+\chapter{KIỂM THỬ, THỰC NGHIỆM VÀ ĐÁNH GIÁ}
+\label{chap:kiem-thu-danh-gia}
+
+Chương này trình bày quá trình kiểm thử chức năng, kiểm chứng chất lượng dữ liệu trên dữ liệu vận hành và bộ thực nghiệm định lượng nhằm đánh giá khả năng mở rộng, hiệu quả tối ưu lưu trữ - truy vấn và tiến hóa lược đồ của nền tảng dữ liệu đã xây dựng. Qua các kết quả đo được, chương đối chiếu lại toàn bộ yêu cầu đề ra ở Chương~\ref{chap:phan-tich-thiet-ke} và biện luận bằng chứng cứ định lượng cho quyết định lựa chọn kiến trúc lakehouse.
+
+%% ------------------------------------------------------------
+\section{Môi trường và phương pháp kiểm thử, thực nghiệm}
+\label{sec:mt-kiem-thu}
+
+Toàn bộ hệ thống và các bài thực nghiệm được thực thi trên một máy cá nhân chạy hệ điều hành Windows với 16 GB RAM vật lý, triển khai bằng Docker Desktop trên nền WSL2 (trần bộ nhớ khả dụng của máy ảo WSL2 đạt xấp xỉ 3,69 GiB). Ngăn xếp dịch vụ trong dự án \texttt{lakehouse-aq} gồm kho đối tượng SILO (tương thích S3), Mosquitto 2, Apache Kafka 4.3.0 (KRaft một node), Apache Spark 4.0.1 kèm Delta Lake 4.0.1, Apache Airflow 2.10.5, Trino 476 (giới hạn heap \texttt{-Xmx512m}) và Grafana 11.6.0.
+
+Để bảo đảm các phép đo mở rộng tải không làm sai lệch dữ liệu vận hành chính, gói thực nghiệm \texttt{src/\allowbreak benchmark/} được thiết kế cô lập hoàn toàn thông qua tệp cấu hình \texttt{config/\allowbreak benchmark.yaml}: mỗi thí nghiệm dùng tiền tố lưu trữ riêng trên SILO S3 (\texttt{experiments/\allowbreak week12\_13/}), topic Kafka riêng, dịch vụ chuyển tiếp độc lập (\texttt{bench-bridge}) và không ghi đồng thời vào cùng bảng Delta từ nhiều Spark driver. Khi chạy các phép đo tải nặng hoặc toàn bộ bộ kiểm thử \texttt{pytest} trên máy ảo có trần 3,69 GiB RAM, các container streaming và Airflow được tạm dừng có kiểm soát rồi khởi động lại sau khi hoàn tất. Đối với các phép đo độ trễ, hệ thống thống kê theo phân vị (p50, p95, p99); đối với thời gian truy vấn SQL trên Trino, mỗi truy vấn được chạy làm ấm trước một lượt rồi lấy trung vị (median) của năm lần chạy liên tiếp để hạn chế nhiễu do biên dịch JIT hoặc cấp phát bộ nhớ tức thời.
+
+%% ------------------------------------------------------------
+\section{Kết quả kiểm thử chức năng và kiểm chứng chất lượng dữ liệu}
+\label{sec:kq-kiem-thu}
+
+\subsection{Kiểm thử tự động đơn vị và tích hợp đầu - cuối}
+\label{sec:kq-pytest}
+
+Hệ thống được kiểm thử tự động bằng khung \texttt{pytest} bên trong container \texttt{spark} với tổng cộng 69 bài kiểm thử phân bổ trên 10 tệp (Bảng~\ref{tab:pytest-summary}). Trong lần chạy đầy đủ toàn bộ bộ kiểm thử sau khi hoàn thiện gói thực nghiệm, 69/69 bài kiểm thử đều đạt (tỉ lệ thành công 100\% trong 580,64 giây); sau tinh chỉnh cô lập micro-batch ở \texttt{src/\allowbreak benchmark/\allowbreak compaction.py}, năm bài kiểm thử thực nghiệm trong \texttt{tests/\allowbreak test\_benchmark.py} được chạy lại và tiếp tục đạt 5/5 (134,73 giây).
+
+\begin{table}[H]
+\centering
+\caption{Tổng hợp kết quả kiểm thử tự động theo mô-đun}
+\label{tab:pytest-summary}
+\small
+\begin{tabularx}{\textwidth}{|L{4.2cm}|L{1.8cm}|Y|}
+\hline
+\textbf{Tệp kiểm thử} & \textbf{Số bài} & \textbf{Phạm vi kiểm chứng chính} \\
+\hline
+\texttt{test\_simulator.py} & 15 & Tính tái lập theo hạt giống, hồ sơ giờ/mùa, chèn đủ loại lỗi và tính bất biến thống kê khi đổi chu kỳ \\
+\hline
+\texttt{test\_silver.py} & 11 & Quy tắc Q1 - Q8, khử trùng lặp, tách Quarantine, phát hiện trường lạ, tiến hóa lược đồ \texttt{mergeSchema} và nạp bù \\
+\hline
+\texttt{test\_gold.py} & 11 & Bảng chiều vùng Reference, tổng hợp giờ/ngày, Nowcast, \vnaqi{} quận theo nồng độ, P5 tái xử lý trễ và log Ops \\
+\hline
+\texttt{test\_bronze.py} & 8 & Bảo toàn chuỗi thô, metadata nhận, phân vùng, đối soát không mất gói với \texttt{sent\_log} và chịu lỗi khi khởi động lại \\
+\hline
+\texttt{test\_aqi.py} & 7 & Công thức nội suy, Nowcast, làm tròn half-up, bỏ \ozone{} 8 giờ vượt 400~\ugm{}, quy tắc thiếu bụi và các ví dụ QĐ 1459 \\
+\hline
+\texttt{test\_serving.py} & 5 & Sinh DDL 16 bảng và 10 view Trino, khởi tạo idempotent và kiểm tra tính nhất quán cấu hình Grafana \\
+\hline
+\texttt{test\_benchmark.py} & 5 & Bộ xuất bản Kafka O(1), hàm tính phân vị, ngoại suy lưu trữ, thống kê tệp và logic kịch bản thực nghiệm \\
+\hline
+\texttt{test\_quality.py} & 4 & Thực thi 4 bộ quy tắc YAML (28 quy tắc), ghi \texttt{ops.dq\_results} và thu thập 7 nhóm chỉ số \texttt{ops.pipeline\_metrics} \\
+\hline
+\texttt{test\_bridge.py} & 2 & Phiên MQTT bền vững, xác nhận thủ công \texttt{manual\_ack} chỉ sau khi Kafka ghi nhận và trích xuất khóa trạm \\
+\hline
+\texttt{test\_pipeline\_e2e.py} & 1 & Kiểm thử tích hợp đầu - cuối toàn chuỗi Simulator $\to$ Bronze $\to$ Silver $\to$ Gold ở chu kỳ lấy mẫu cao 0,5 giây \\
+\hline
+\textbf{Tổng cộng} & \textbf{69} & \textbf{69/69 đạt (100\%), 0 bài bỏ qua} \\
+\hline
+\end{tabularx}
+\end{table}
+
+Ba điểm kiểm chứng kỹ thuật quan trọng từ bộ kiểm thử trên gồm: thứ nhất, đối chiếu ví dụ mẫu của Quyết định 1459/QĐ-TCMT~\cite{tcmt1459} trong \texttt{test\_aqi.py} xác nhận công thức nội suy và Nowcast khớp chuẩn; riêng giá trị \noxd{} trong ví dụ AQI giờ cho kết quả tính chính xác là 59,35 (làm tròn half-up thành 59, trong khi văn bản mẫu in 60), vì vậy cài đặt giữ đúng công thức toán học và bảng ngưỡng chuẩn. Thứ hai, các bài kiểm thử ở chu kỳ 0,5 giây (trong \texttt{test\_silver.py} và \texttt{test\_pipeline\_e2e.py}) chứng minh quy tắc phát hiện giá trị kẹt Q8 dựa trên thời lượng thực (\texttt{unix\_millis}) kết hợp số mẫu tối thiểu không bị kích hoạt giả khi tần suất lấy mẫu tăng gấp 10 lần. Thứ ba, \texttt{test\_bridge.py} và \texttt{test\_bronze.py} xác nhận gói tin chỉ được xác nhận với Mosquitto sau khi Kafka ghi nhận thành công và luồng Bronze khởi động lại từ checkpoint không làm mất gói tin duy nhất nào.
+
+\subsection{Kiểm chứng chất lượng dữ liệu, giám sát và phục vụ}
+\label{sec:kq-dq-serving}
+
+Trên dữ liệu vận hành thực tế lưu tại SILO S3, tập lệnh kiểm chứng chất lượng dữ liệu và giám sát (\texttt{scripts/\allowbreak ops/\allowbreak verify\_\allowbreak dq\_\allowbreak monitoring.py}, báo cáo lưu tại \texttt{docs/\allowbreak result/\allowbreak tuan11/\allowbreak verify\_\allowbreak week11\_\allowbreak 20261211.json}) đạt 28/28 quy tắc kiểm tra chất lượng qua bốn bộ kiểm tra với 0 lỗi mức \texttt{CRITICAL} và 0 cảnh báo \texttt{WARNING} (Bảng~\ref{tab:dq-results-summary}).
+
+\begin{table}[H]
+\centering
+\caption{Kết quả kiểm tra chất lượng dữ liệu trên dữ liệu vận hành theo bốn vùng}
+\label{tab:dq-results-summary}
+\small
+\begin{tabularx}{\textwidth}{|L{2.9cm}|L{2.2cm}|L{1.8cm}|Y|}
+\hline
+\textbf{Bộ quy tắc} & \textbf{Vùng} & \textbf{Kết quả} & \textbf{Số liệu kiểm chứng thực đo} \\
+\hline
+\texttt{raw\_suite} & Raw & 6/6 đạt & 228.489 bản ghi; 0 NULL metadata; 0 trùng khóa tự nhiên theo ngày (ghi nhận 22.476 offset tái sử dụng giữa các ngày khi Kafka khởi tạo lại); 100\% JSON hợp lệ; đối soát 93.600/93.600 gói duy nhất trong \texttt{sent\_log} không mất gói (\texttt{missing = 0}) \\
+\hline
+\texttt{reference\_suite} & Reference & 5/5 đạt & 5 trạm hiệu lực đúng khung tọa độ Hà Nội; 5 quận; 24 khung giờ; 1.095 ngày; đúng 56 dòng ngưỡng chuẩn \vnaqi{} QĐ 1459/QĐ-TCMT \\
+\hline
+\texttt{cleansed\_suite} & Cleansed \& Quarantine & 8/8 đạt & 98.820 bản ghi sạch, 0 trùng khóa nghiệp vụ, 0 rò rỉ Q5; 86,41\% đủ chuẩn AQI và 86,21\% \texttt{OK} (85.190 \texttt{OK}, 203 \texttt{INVALID\_PARTIAL}, 13.427 \texttt{SUSPECT}); cách ly 32.166 bản ghi từ chối (Q3) và 191.008 gói trễ với 0 lỗi truy vết \\
+\hline
+\texttt{curated\_suite} & Curated & 9/9 đạt & 143 dòng giờ (\texttt{fact\_aq\_hourly} và \texttt{agg\_district\_hourly}, tỉ lệ hợp lệ 84,62\% gồm 118 \texttt{COMPLETE}, 3 \texttt{PARTIAL}, 22 \texttt{INSUFFICIENT}); 20 dòng ngày (5 dòng đủ điều kiện AQI ngày); 0 lỗi nhất quán \vnaqi{}; 0 khóa ngoại mồ côi \\
+\hline
+\end{tabularx}
+\end{table}
+
+Trong cùng đợt kiểm chứng, hệ thống giám sát đã thu thập 135 chỉ số thuộc đủ 7 nhóm (\texttt{completeness}, \texttt{error\_rate}, \texttt{kafka\_lag}, \texttt{latency}, \texttt{station\_health}, \texttt{table\_storage}, \texttt{throughput}) trên 16 bảng Delta; độ trễ tiêu thụ \texttt{kafka\_lag} trên cả năm phân đoạn của \texttt{aq.telemetry.raw} đều bằng 0. Ở lớp phục vụ, Trino 476 đăng ký và truy vấn thành công 16/16 bảng và 10/10 view (\texttt{v\_dq\_results\_latest} trả 28 dòng trong 79,34 ms, \texttt{v\_pipeline\_metrics\_latest} trả 135 dòng trong 103,89 ms; tám view phân tích ban đầu trong \texttt{verify\_serving\_20261210.json} có độ trễ từ 55,38 ms đến 392,37 ms). Grafana 11.6.0 hiển thị đầy đủ 23 panel không lỗi truy vấn và đánh giá 5/5 quy tắc cảnh báo ở trạng thái khỏe mạnh (\texttt{health = ok}). Khi chạy đồng thời chín container vận hành (tạm tắt container Airflow giữa các chu kỳ batch), tổng RAM tiêu thụ đo được ở mức xấp xỉ 2,41 GiB trên trần 3,69 GiB của máy ảo WSL2, bảo đảm vận hành ổn định trên một máy cá nhân.
+
+%% ------------------------------------------------------------
+\section{Thực nghiệm đánh giá khả năng mở rộng (S0, S1, S2)}
+\label{sec:tn-mo-rong}
+
+\subsection{Thông lượng và độ trễ đầu - cuối}
+\label{sec:tn-thong-luong}
+
+Thực nghiệm mở rộng tải được tiến hành theo ba kịch bản từ Bảng~\ref{tab:kich-ban}: \textbf{S0} (5 trạm, chu kỳ 5 giây, mục tiêu 1 bản ghi/giây), \textbf{S1} (20 trạm, chu kỳ 1 giây, mục tiêu 20 bản ghi/giây) và \textbf{S2} (50 trạm, chu kỳ 0,5 giây, mục tiêu 100 bản ghi/giây). Ở pha streaming thời gian thực (90 giây mỗi kịch bản qua \texttt{bench-bridge}), hệ thống đo thông lượng tiếp nhận và độ trễ đầu - cuối theo từng chặng; ở pha khối lượng 1 giờ dữ liệu (3.600, 72.000 và 360.000 gói duy nhất, tương ứng 3.668, 73.482 và 367.343 lượt truyền do chèn gói trùng), hệ thống đo thông lượng xử lý batch, dung lượng lưu trữ và thời gian truy vấn Trino. Bảng~\ref{tab:scalability-perf} tổng hợp các chỉ số hiệu năng từ tệp \texttt{docs/\allowbreak result/\allowbreak tuan12\_13/\allowbreak scalability\_results.json}.
+
+\begin{table}[H]
+\centering
+\caption{Thông lượng, tính toàn vẹn và độ trễ phân vị qua ba kịch bản S0, S1, S2}
+\label{tab:scalability-perf}
+\small
+\begin{tabularx}{\textwidth}{|L{4.7cm}|Y|Y|Y|}
+\hline
+\textbf{Chỉ số thực đo} & \textbf{S0 (5 trạm, 5s)} & \textbf{S1 (20 trạm, 1s)} & \textbf{S2 (50 trạm, 0,5s)} \\
+\hline
+Tải mục tiêu / Streaming thực tế & 1,00 / 1,02 rec/s & 20,00 / 20,18 rec/s & 100,00 / 100,94 rec/s \\
+\hline
+Gói duy nhất gửi / mất / trùng khóa & 90 / 0 / 0 & 1.800 / 0 / 0 & 9.000 / 0 / 0 \\
+\hline
+Độ trễ MQTT $\to$ Kafka (p50 / p95) & 108,0 / 154,4 ms & 98,0 / 105,0 ms & 144,0 / 149,0 ms \\
+\hline
+Độ trễ Bronze ingest (p50 / p95) & 7,68 / 7,69 s & 5,85 / 9,86 s & 5,56 / 9,56 s \\
+\hline
+Độ trễ Silver process (p50 / p95) & 14,01 / 16,10 s & 15,17 / 25,17 s & 14,85 / 20,86 s \\
+\hline
+Độ trễ E2E streaming (p50 / p95 / p99) & 21,39 / 23,77 / 23,79 s & 20,35 / 31,03 / 35,03 s & 19,84 / 28,42 / 30,42 s \\
+\hline
+Thông lượng Bronze batch 1h & 1.086,8 rec/s & 18.338,4 rec/s & 60.798,2 rec/s \\
+\hline
+Thông lượng Silver batch 1h & 197,0 rec/s & 3.615,7 rec/s & 8.917,0 rec/s \\
+\hline
+Thông lượng Q7/Q8 batch 1h & 208,2 rec/s & 3.412,5 rec/s & 5.567,8 rec/s \\
+\hline
+Thời gian chạy Gold giờ 1h & 6,96 s & 7,01 s & 6,88 s \\
+\hline
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{images/fig1_throughput_by_scenario.png}
+\caption{Thông lượng thu nhận thời gian thực và tốc độ xử lý 1 giờ dữ liệu theo ba kịch bản}
+\label{fig:bench-throughput}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{images/fig2_latency_percentiles.png}
+\caption{Phân vị độ trễ theo từng chặng từ nguồn MQTT tới vùng Cleansed (S0, S1, S2)}
+\label{fig:bench-latency}
+\end{figure}
+
+Kết quả trên Hình~\ref{fig:bench-throughput} và Hình~\ref{fig:bench-latency} cho thấy ba đặc tính nổi bật. Thứ nhất, khi tải đầu vào tăng 100 lần từ S0 lên S2, luồng thu nhận streaming vẫn đạt sát tải mục tiêu (100,94 bản ghi/giây) với 0 gói bị mất và 0 bản ghi trùng khóa nghiệp vụ ở Cleansed (các gói chèn lỗi thiếu mã trạm Q3 như 1 gói ở S1 và 6 gói ở S2 được định tuyến đúng sang Quarantine). Thứ hai, độ trễ đầu - cuối (p50 quanh 19,84 - 21,39 giây; p99 từ 23,79 đến 35,03 giây) gần như không tăng theo tải mà bị chi phối chủ yếu bởi chu kỳ kích hoạt micro-batch 10 giây của P1 và P2, nằm rất xa dưới ngưỡng mục tiêu 1 phút (Raw) và 20 phút (AQI giờ) ở NFR2. Thứ ba, ở xử lý 1 giờ dữ liệu, tốc độ Spark mở rộng mạnh theo kích thước lô (Bronze đạt 60.798,2 bản ghi/giây, Silver đạt 8.917,0 bản ghi/giây ở S2), trong khi quy tắc Q8 trên 360.000 gói ở chu kỳ 0,5 giây chỉ gắn cờ 2,20\% mẫu (7.901 dòng), xác nhận lại tính bất biến theo thời lượng thực.
+
+\subsection{Dung lượng lưu trữ, tỉ số nén và ngoại suy dài hạn}
+\label{sec:tn-luu-tru}
+
+Bảng~\ref{tab:scalability-storage} và Hình~\ref{fig:bench-storage} đối chiếu dung lượng JSON thô ước tính trước khi nén với dung lượng Parquet/Delta thực đo ở vùng Bronze và Silver cho 1 giờ dữ liệu, kèm giá trị ngoại suy cho 30 ngày và 1 năm.
+
+\begin{table}[H]
+\centering
+\caption{Dung lượng lưu trữ thực đo 1 giờ, tỉ số nén và ngoại suy theo kịch bản}
+\label{tab:scalability-storage}
+\small
+\begin{tabularx}{\textwidth}{|L{4.8cm}|Y|Y|Y|}
+\hline
+\textbf{Chỉ số dung lượng} & \textbf{S0 (3.668 gói)} & \textbf{S1 (73.482 gói)} & \textbf{S2 (367.343 gói)} \\
+\hline
+Kích thước trung bình gói JSON & 313,63 B & 314,55 B & 314,86 B \\
+\hline
+JSON thô 1 giờ & 1,097 MB & 22,043 MB & 110,303 MB \\
+\hline
+Bronze (Delta) 1 giờ / Tỉ số nén & 0,355 MB / 3,09x & 6,758 MB / 3,26x & 33,961 MB / 3,25x \\
+\hline
+Silver (Delta) 1 giờ / Tỉ số nén & 1,818 MB / 0,60x & 7,443 MB / 2,96x & 26,353 MB / 4,19x \\
+\hline
+Tổng Lakehouse 1 giờ (gồm Gold) & 2,227 MB & 14,259 MB & 60,379 MB \\
+\hline
+Ngoại suy tổng Lakehouse 30 ngày & 1,566 GB & 10,026 GB & 42,454 GB \\
+\hline
+Ngoại suy tổng Lakehouse 1 năm & 19,05 GB & 121,98 GB & 516,52 GB \\
+\hline
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{images/fig3_storage_compression.png}
+\caption{So sánh dung lượng lưu trữ 1 giờ, tỉ số nén và ngoại suy dài hạn 30 ngày, 1 năm}
+\label{fig:bench-storage}
+\end{figure}
+
+Ở quy mô nhỏ S0 (chỉ 3.600 bản ghi trong 1 giờ), tỉ số nén của Silver chỉ đạt 0,60x (1,818 MB lớn hơn JSON thô 1,097 MB) do tác động của tham số mặc định \texttt{spark.sql.shuffle.partitions=200} tạo ra 200 tệp Parquet rất nhỏ (trung bình 9,31 KB/tệp) mang phần dư siêu dữ liệu chân trang Parquet. Khi quy mô tăng lên S1 và S2, chi phí chân trang trở nên không đáng kể và lợi thế nén cột của Parquet/Snappy thể hiện rõ rệt: ở S2, Bronze nén đạt 3,25x và Silver đạt tới 4,19x (chỉ tốn 26,353 MB so với 110,303 MB JSON thô). Nếu mở rộng lên 50 trạm gửi ở chu kỳ 0,5 giây liên tục suốt 1 năm, tổng dung lượng JSON thô xấp xỉ 943,61 GB trong khi toàn bộ nền tảng lakehouse (gồm cả bản sao Raw lẫn Cleansed và Curated) chỉ chiếm khoảng 516,52 GB.
+
+\subsection{Hiệu năng truy vấn SQL theo quy mô trên Trino}
+\label{sec:tn-trino-scale}
+
+Trên cùng dữ liệu 1 giờ của S0, S1 và S2, bốn mẫu truy vấn phân tích trên Trino 476 cho thấy rõ giá trị của việc tổ chức dữ liệu qua các vùng Medallion (Hình~\ref{fig:bench-query} phần A và số liệu trong \texttt{scalability\_results.json}). Khi quy mô tăng từ 3.600 dòng (S0) lên 360.000 dòng (S2), truy vấn \texttt{Q\_D} đọc trực tiếp vùng Raw kèm hàm phân tích chuỗi JSON tăng thời gian phản hồi từ 97,91 ms (S0) lên 218,66 ms (S1) và 618,78 ms (S2). Ngược lại, truy vấn tổng hợp trên cột kiểu số học đã chuẩn hóa ở Silver (\texttt{Q\_A}) duy trì thời gian từ 146,62 ms (S0) đến 80,20 ms (S2) - nhanh hơn 7,72 lần so với phân tích trực tiếp Raw ở S2 nhờ định dạng cột chỉ đọc đúng các cột cần thiết thay vì giải mã toàn bộ chuỗi JSON. Trong khi đó, truy vấn đọc bảng tổng hợp giờ Curated (\texttt{Q\_C}) ổn định ở mức 57,77 - 81,71 ms trên cả ba kịch bản vì kích thước dữ liệu đã được thu gọn theo khung giờ.
+
+%% ------------------------------------------------------------
+\section{Thực nghiệm tối ưu Compaction và chiến lược phân vùng}
+\label{sec:tn-compaction}
+
+Để đánh giá bài toán tệp nhỏ (small-file problem) khi ghi streaming nhiều micro-batch, thực nghiệm tạo 15 micro-batch liên tiếp ở quy mô S0 (7.500 dòng) và S2 (50 trạm, 75.000 dòng) theo hai chiến lược phân vùng (\texttt{event\_date} so với \texttt{event\_date, station\_id}), sau đó chạy Delta \texttt{OPTIMIZE} (và thử nghiệm \texttt{ZORDER BY (station\_id)} trên biến thể phân vùng theo ngày) rồi đo lại thời gian bốn truy vấn Trino: \texttt{Q1} (quét toàn bảng theo nhóm trạm), \texttt{Q2} (lọc 1 trạm), \texttt{Q3} (lọc 10 trạm ở S2 hoặc 2 trạm ở S0) và \texttt{Q4} (lọc khoảng thời gian). Bảng~\ref{tab:compaction-results} trình bày kết quả ở quy mô S2 từ tệp \texttt{docs/\allowbreak result/\allowbreak tuan12\_13/\allowbreak compaction\_partition\_results.json}.
+
+\begin{table}[H]
+\centering
+\caption{Kết quả Compaction, phân vùng và truy vấn Trino ở quy mô S2 (75.000 dòng)}
+\label{tab:compaction-results}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{|L{4.3cm}|L{1.0cm}|L{1.65cm}|L{1.2cm}|Y|Y|Y|Y|}
+\hline
+\textbf{Biến thể bảng} & \textbf{Số tệp} & \textbf{TB tệp} & \textbf{Giảm} & \textbf{Q1 (ms)} & \textbf{Q2 (ms)} & \textbf{Q3 (ms)} & \textbf{Q4 (ms)} \\
+\hline
+\texttt{by\_date\_before} & 15 & 293,88 KB & - & 88,44 & 73,86 & 92,00 & 65,90 \\
+\hline
+\texttt{by\_date\_after} & 1 & 4.228,47 KB & 93,33\% & 66,13 & 64,02 & 81,50 & 62,73 \\
+\hline
+\texttt{by\_date\_zorder\_after} & 1 & 4.228,47 KB & 93,33\% & 70,03 & 84,44 & 78,07 & 62,56 \\
+\hline
+\texttt{by\_date\_station\_before} & 750 & 15,10 KB & - & 393,55 & 50,63 & 115,11 & 133,34 \\
+\hline
+\texttt{by\_date\_station\_after} & 50 & 110,55 KB & 93,33\% & 103,98 & 44,76 & 70,21 & 91,58 \\
+\hline
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{images/fig4_compaction_small_files.png}
+\caption{Số lượng tệp nhỏ và kích thước tệp trung bình trước và sau lệnh \texttt{OPTIMIZE}}
+\label{fig:bench-compaction}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{images/fig5_query_latency_comparison.png}
+\caption{So sánh thời gian truy vấn Trino theo quy mô tải và trước/sau Compaction}
+\label{fig:bench-query}
+\end{figure}
+
+Từ Bảng~\ref{tab:compaction-results}, Hình~\ref{fig:bench-compaction} và Hình~\ref{fig:bench-query}, có thể rút ra bốn nhận định thực nghiệm rõ ràng. Thứ nhất, lệnh \texttt{OPTIMIZE} gộp thành công 93,33\% số tệp ở cả hai chiến lược phân vùng (từ 15 xuống 1 tệp trong 2,80 giây ở \texttt{by\_date} và từ 750 xuống 50 tệp trong 8,24 giây ở \texttt{by\_date\_station}), đồng thời giảm 51,18\% dung lượng logic của biến thể phân vùng theo trạm (từ 11,59 MB xuống 5,66 MB) do loại bỏ phần dư tệp nhỏ. Thứ hai, trên bảng phân vùng quá mịn (\texttt{by\_date\_station\_before} gồm 750 tệp 15,10 KB), chi phí mở tệp làm truy vấn quét toàn bảng \texttt{Q1} vọt lên 393,55 ms; sau compaction, \texttt{Q1} giảm xuống 103,98 ms (tăng tốc 3,78 lần). Ở quy mô S0 (7.500 dòng), compaction cũng giảm 93,33\% số tệp (15 xuống 1 tệp và 75 xuống 5 tệp), kéo \texttt{Q1} từ 52,44 ms xuống 45,81 ms (và 42,64 ms với \texttt{ZORDER}) ở biến thể theo ngày. Thứ ba, \texttt{by\_date\_after} (1 tệp 4,13 MB) đạt tốc độ tốt và ổn định ở mọi truy vấn (62,73 - 81,50 ms), cho thấy khi số trạm tăng đến mức 50 trạm như S2, chiến lược phân vùng theo \texttt{event\_date} kết hợp \texttt{OPTIMIZE} hiệu quả hơn hẳn việc chia phân vùng lồng thêm \texttt{station\_id}; \texttt{ZORDER} chưa phát huy ưu thế ở quy mô 1 tệp duy nhất vì toàn bộ 75.000 dòng đã nằm trong một tệp. Thứ tư, phép thử \texttt{VACUUM} trên \texttt{by\_date\_after} (trong 20,40 giây) thu hồi sạch 15 tệp cũ không còn tham chiếu, giải phóng 4,51 MB (tương đương 51,04\% dung lượng vật lý trên S3).
+
+Ngoài ra, một phát hiện thực nghiệm đáng chú ý đã được ghi nhận trong quá trình chuẩn bị thí nghiệm ở quy mô S2: nếu ghi 15 micro-batch vào bảng phân vùng (\texttt{event\_date}, \texttt{station\_id}) với cấu hình mặc định \texttt{spark.sql.shuffle.partitions=200} mà không gom phân vùng trước khi ghi, số tệp Parquet hoạt động bùng nổ lên 59.125 tệp (tổng 421,47 MB), khiến Trino với giới hạn heap \texttt{-Xmx512m} gặp lỗi tràn bộ nhớ (\texttt{OutOfMemoryError}) khi lập kế hoạch truy vấn quét toàn bảng. Kết quả này là bằng chứng trực tiếp cho thấy tầm quan trọng của việc kiểm soát số tệp đầu ra ở tác vụ streaming và chạy DAG bảo trì \texttt{table\_maintenance} định kỳ.
+
+%% ------------------------------------------------------------
+\section{Thực nghiệm Schema Evolution và Delta Time Travel}
+\label{sec:tn-schema}
+
+Thực nghiệm tiến hóa lược đồ mô phỏng tình huống mở rộng hệ thống quan trắc từ phiên bản \texttt{v1.0} (25 cột chuẩn Silver) sang phiên bản \texttt{v2.0} bổ sung thêm hai cảm biến mới là \texttt{pm1} và \texttt{voc}. Quá trình gồm bốn pha tuần tự, kết quả đo từ \texttt{docs/\allowbreak result/\allowbreak tuan12\_13/\allowbreak schema\_evolution\_results.json} được tổng hợp tại Bảng~\ref{tab:schema-evolution} và Hình~\ref{fig:bench-schema}.
+
+\begin{table}[H]
+\centering
+\caption{Kết quả bốn pha thực nghiệm Schema Evolution (\texttt{v1.0} $\to$ \texttt{v2.0})}
+\label{tab:schema-evolution}
+\small
+\begin{tabularx}{\textwidth}{|L{3.5cm}|L{1.5cm}|L{1.8cm}|Y|}
+\hline
+\textbf{Pha thực nghiệm} & \textbf{Phiên bản Delta} & \textbf{Số cột / Số dòng} & \textbf{Kết quả kiểm chứng} \\
+\hline
+Pha 1: Dữ liệu nền \texttt{v1.0} & v0 & 25 / 500 & Ghi sạch toàn bộ 500 dòng \texttt{v1.0}; 0 bản ghi bị từ chối \\
+\hline
+Pha 2: Nguồn \texttt{v2.0}, Silver \texttt{v1.0} & v1 & 25 / 1.000 & Bronze lưu trọn 500 gói \texttt{v2.0} không mất trường mới; Silver không sập luồng, nhận diện trường lạ \texttt{['pm1', 'voc']} và giữ 0 dòng lỗi \\
+\hline
+Pha 3: Bật \texttt{mergeSchema} cho \texttt{v2.0} & v2 & 27 / 1.500 & Hợp nhất lược đồ trong 2,992 giây; quy tắc Q5 chặn 1 bản ghi \texttt{pm1 = -10,0} (\texttt{499/500} \texttt{pm1}, \texttt{500/500} \texttt{voc} hợp lệ); dòng \texttt{v1.0} giữ \texttt{null} an toàn \\
+\hline
+Pha 4: Nạp bù từ Raw \& Time Travel & v3 (và v0) & 27 / 1.500 & Nạp bù 500 bản ghi Pha 2 từ Raw trong 5,431 giây (0 trùng khóa), khôi phục 999/1.000 giá trị \texttt{pm1} (TB 40,28) và 1.000/1.000 \texttt{voc} (TB 163,47); đọc lại \texttt{versionAsOf=0} đúng 25 cột / 500 dòng; Trino truy vấn xuyên phiên bản đạt trung vị 44,35 ms \\
+\hline
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{images/fig6_schema_evolution_summary.png}
+\caption{Diễn biến số cột, số bản ghi hợp lệ theo phiên bản và độ trễ truy vấn xuyên phiên bản}
+\label{fig:bench-schema}
+\end{figure}
+
+Thực nghiệm này chứng minh chuỗi giá trị đặc trưng của kiến trúc lakehouse khi kết hợp vùng Raw bất biến với lớp bảng Delta Lake: khi thiết bị gửi thêm trường cảm biến mới trước lúc tầng Silver kịp nâng cấp (Pha 2), hệ thống không bị gián đoạn và dữ liệu thô ở Raw giữ nguyên trọn vẹn phần thông tin mới để phục hồi toàn bộ về sau (Pha 4) mà không tạo bản ghi trùng lặp, trong khi dữ liệu lịch sử ở các phiên bản cũ vẫn truy vấn đồng thời được trên Trino lẫn đọc lại theo mốc thời gian bằng Time Travel.
+
+%% ------------------------------------------------------------
+\section{Đánh giá tổng hợp theo yêu cầu đề tài}
+\label{sec:danh-gia-tong-hop}
+
+Bảng~\ref{tab:eval-requirements} đối chiếu toàn bộ yêu cầu chức năng (FR1 - FR8) và phi chức năng (NFR1 - NFR5) đã đặt ra tại Chương~\ref{chap:phan-tich-thiet-ke} với mức độ đáp ứng và bằng chứng kiểm chứng thực tế của hệ thống.
+
+\begin{table}[H]
+\centering
+\caption{Đối chiếu mức độ đáp ứng các yêu cầu chức năng và phi chức năng}
+\label{tab:eval-requirements}
+\small
+\begin{tabularx}{\textwidth}{|L{1.5cm}|Y|L{2.2cm}|Y|}
+\hline
+\textbf{Mã} & \textbf{Nội dung yêu cầu tóm tắt} & \textbf{Mức độ} & \textbf{Bằng chứng kiểm chứng} \\
+\hline
+FR1 & Bộ giả lập cấu hình trạm, chu kỳ, lỗi và hạt giống & Đạt & 15/15 test \texttt{test\_simulator.py}; sinh đủ S0/S1/S2 và \texttt{v2.0} \\
+\hline
+FR2 & Nhận qua kênh nhẹ và đệm phát lại theo khóa trạm & Đạt & Mosquitto QoS 1 + Bridge \texttt{manual\_ack} + Kafka 5/10 partition; 2/2 test \texttt{test\_bridge.py} \\
+\hline
+FR3 & Lưu nguyên bản dữ liệu thô kèm metadata nhận & Đạt & \texttt{raw.telemetry} (228.489 dòng vận hành, 0 NULL metadata, 0 mất gói) \\
+\hline
+FR4 & Làm sạch, khử trùng, xử lý trễ, cách ly lỗi & Đạt & \texttt{cleansed.telemetry} (0 trùng khóa, 0 rò rỉ Q5), tách Quarantine truy vết đầy đủ \\
+\hline
+FR5 & Tổng hợp giờ/ngày và \vnaqi{} theo trạm, quận & Đạt & 7/7 test \texttt{test\_aqi.py}, 11/11 test \texttt{test\_gold.py}, \texttt{curated\_suite} 9/9 đạt \\
+\hline
+FR6 & Truy vấn SQL, dashboard 5 quận và cảnh báo & Đạt & Trino 16 bảng / 10 view; Grafana 23 panel, bản đồ 6 màu QĐ 1459, 5/5 cảnh báo \texttt{ok} \\
+\hline
+FR7 & Kiểm tra chất lượng từng vùng và giám sát & Đạt & 28/28 quy tắc DQ đạt, 135 chỉ số giám sát thuộc 7 nhóm ghi vào Ops \\
+\hline
+FR8 & Chạy lại và tái xử lý không sinh trùng & Đạt & P5 nạp bù trễ, backfill Pha 4 Schema Evolution (0 trùng khóa), \texttt{MERGE} idempotent \\
+\hline
+NFR1 & Mở rộng qua S0/S1/S2 không đổi kiến trúc & Đạt & Streaming S2 100,94 rec/s, khối lượng 1h 360.000 gói không mất gói, 0 trùng \\
+\hline
+NFR2 & Raw $\le$ 1 phút; AQI giờ $\le$ 20 phút & Đạt & Bronze p95 7,69 - 9,86 s; Silver E2E p99 23,79 - 35,03 s; Gold giờ 6,88 - 7,01 s \\
+\hline
+NFR3 & Không mất gói, khử trùng và idempotent & Đạt & Đối soát \texttt{RAW\_06} thiếu 0 gói; E2E S0/S1/S2 mất 0 / trùng 0 \\
+\hline
+NFR4 & Truy vết tới lớp đệm, kiểm soát chất lượng AQI & Đạt & Đầy đủ offset/partition tới Raw và Quarantine; AQI gắn \texttt{completeness\_flag} \\
+\hline
+NFR5 & Đúng \vnaqi{}, mã nguồn mở, chạy trên một máy & Đạt & 100\% mã nguồn mở, tái lập bằng Docker Compose trong 2,41 GiB / 3,69 GiB WSL2 \\
+\hline
+\end{tabularx}
+\end{table}
+
+Quay lại câu hỏi trọng tâm đặt ra ở đầu đề tài: \emph{với quy mô cơ sở S0 chỉ khoảng 1 bản ghi/giây (xấp xỉ 86.400 bản ghi/ngày), vì sao vẫn lựa chọn kiến trúc nền tảng dữ liệu dựa trên lakehouse thay vì một hệ quản trị cơ sở dữ liệu quan hệ hay data warehouse truyền thống?} Các kết quả thực nghiệm trong chương này đã cung cấp bốn câu trả lời định lượng rõ ràng. Thứ nhất, dù lưu lượng ban đầu nhỏ, việc giữ nguyên bản dữ liệu thô ở vùng Raw (Bronze) với định dạng cột Delta/Parquet cho phép nén tới 3,25x (Bronze) và 4,19x (Silver) ở S2, đồng thời giúp tái xử lý toàn bộ dữ liệu lịch sử khi bổ sung cảm biến mới (\texttt{pm1}, \texttt{voc}) hoặc thay đổi quy tắc kiểm tra chất lượng mà không mất mát thông tin. Thứ hai, cùng một bộ máy Spark và bảng Delta phục vụ đồng thời cả ghi luồng liên tục (độ trễ E2E p50 khoảng 20 giây) lẫn tổng hợp lô, kiểm tra chất lượng và bảo trì mà không cần kiến trúc hai tầng nhân bản dữ liệu. Thứ ba, lớp phục vụ SQL Trino truy vấn trực tiếp trên vùng Silver nhanh hơn 7,72 lần so với đọc và phân tích chuỗi JSON từ Raw ở quy mô 360.000 bản ghi, đồng thời tốc độ truy vấn được kiểm soát ổn định nhờ compaction (\texttt{OPTIMIZE} giảm 93,33\% tệp nhỏ và tăng tốc tới 3,78 lần). Thứ tư, hệ thống mở rộng tuyến tính gấp 100 lần tải từ S0 lên S2 chỉ bằng tham số cấu hình mà không phải thay đổi mã nguồn hay kiến trúc nền tảng.
+
+%% ------------------------------------------------------------
+\section{Tổng kết chương}
+
+Chương này đã kiểm chứng toàn diện nền tảng dữ liệu lakehouse cả về mặt chức năng lẫn hiệu năng định lượng: 69/69 bài kiểm thử tự động và 28/28 quy tắc chất lượng dữ liệu đều đạt, lớp phục vụ Trino và Grafana vận hành ổn định trong giới hạn bộ nhớ của máy cá nhân, các thí nghiệm S0 - S2 chứng minh khả năng mở rộng tuyến tính tới 100,94 bản ghi/giây với 0 mất gói và 0 trùng khóa, compaction và phân vùng hợp lý giải quyết hiệu quả bài toán tệp nhỏ, còn thực nghiệm Schema Evolution khẳng định khả năng thích ứng lược đồ và nạp bù từ Raw không gián đoạn. Phần Kết luận và hướng phát triển sẽ tổng kết các kết quả đạt được, hạn chế và hướng phát triển tiếp theo của đề tài.

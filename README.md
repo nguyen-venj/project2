@@ -17,7 +17,7 @@ Thư mục này chứa toàn bộ đồ án: mã nguồn, môi trường chạy,
 | 10 | Serving, dashboard, cảnh báo | Hoàn thành | `src/serving/`, `config/serving.yaml`, `docker/trino/`, `docker/grafana/`, `scripts/ops/init_serving.py`, `scripts/ops/verify_serving.py`, `docs/weekly/tuan10_serving_trino_grafana.md`, `docs/result/tuan10/` |
 | 11 | Chất lượng dữ liệu, giám sát, kiểm thử | Hoàn thành | `src/quality/`, `config/dq.yaml`, `tests/test_quality.py`, `tests/test_bridge.py`, `tests/test_pipeline_e2e.py`, `docs/weekly/tuan11_chat_luong_giam_sat_kiem_thu.md`, `docs/result/tuan11/` |
 | 12–13 | Đánh giá khả năng mở rộng | Hoàn thành | `src/benchmark/`, `config/benchmark.yaml`, `scripts/ops/run_*_bench.py`, `tests/test_benchmark.py`, `docs/weekly/tuan12_13_danh_gia_mo_rong.md`, `docs/result/tuan12_13/` |
-| 14–15 | Hoàn thiện báo cáo | Chưa bắt đầu | |
+| 14–15 | Hoàn thiện báo cáo | Hoàn thành (chờ rà soát cuối) | `docs/report/DA2_VAN_NGUYEN/`, `docs/ai-logs/04-report/Session_11_Hoan_thien_bao_cao.md` |
 | 16 | Slide, demo, đóng gói | Chưa bắt đầu | |
 
 Kế hoạch chi tiết: `docs/plan/Ke_hoach_do_an_2.docx`.
@@ -48,7 +48,7 @@ Project2/
   data/                      # dữ liệu sinh ra khi chạy (không đưa lên Git)
   docs/
     plan/                    # kế hoạch làm việc
-    report/                  # báo cáo LaTeX: main.tex, chuongN_*.tex, tai_lieu_tham_khao.tex
+    report/                  # báo cáo LaTeX (mẫu HUST): DA2_VAN_NGUYEN/ (DoAn.tex, Chuong/, images/, Danh_sach_tai_lieu_tham_khao.bib)
     weekly/                  # hướng dẫn và ghi chú từng tuần (tuanNN_*.md)
     ai-logs/                 # nhật ký phiên làm việc có dùng AI (Session_NN_*.md, assets/)
     review/                  # nhận xét, phản hồi cần xử lý

@@ -1,0 +1,29 @@
+\begin{center}
+    \textbf{\Large Lời cảm ơn}
+\end{center}
+
+Xuyên suốt quá trình nghiên cứu và làm Đồ án 2, em đã nhận được sự hỗ trợ và tạo điều kiện rất nhiều từ các thầy cô Khoa Toán - Tin.
+Đặc biệt, em xin gửi lời cảm ơn chân thành đến TS. Vũ Thành Nam. Thầy đã trực tiếp hướng dẫn, góp ý và giải đáp những thắc mắc của em trong quá trình tìm hiểu, xây dựng lakehouse và pipeline.
+Do kiến thức bản thân còn hạn chế và thời gian thực hiện có hạn, đồ án chắc chắn không tránh khỏi những thiếu sót. Em rất mong nhận được những góp ý từ các thầy cô để em có thể rút kinh nghiệm và hoàn thiện hơn trong các nghiên cứu tiếp theo.
+Em xin chân thành cảm ơn.
+
+\vspace{0.8cm}
+
+\begin{center}
+    \textbf{\Large Tóm tắt nội dung đồ án}
+\end{center}
+
+Đồ án trình bày quá trình phân tích, thiết kế, triển khai và đánh giá một nền tảng dữ liệu phân tích dữ liệu lớn dựa trên kiến trúc lakehouse cho bài toán theo dõi chất lượng không khí và thời tiết tại khu vực Hà Nội theo chuẩn \vnaqi{} (Quyết định 1459/QĐ-TCMT). Nền tảng được tổ chức thành các lớp từ thu nhận luồng (bộ giả lập IoT, Mosquitto MQTT, bộ chuyển tiếp xác nhận thủ công và Apache Kafka), lưu trữ theo các vùng tinh chế (Raw/Bronze, Cleansed/Silver, Quarantine, Curated/Gold, Reference và Ops) với Delta Lake trên kho đối tượng tương thích S3 (SILO), xử lý thống nhất luồng và lô trên Apache Spark, điều phối bằng Apache Airflow, kiểm soát chất lượng dữ liệu cùng giám sát tập trung, tới lớp phục vụ truy vấn SQL trực tiếp bằng Trino và trực quan hóa - cảnh báo trên Grafana.
+
+Kết quả kiểm chứng cho thấy toàn bộ 69/69 bài kiểm thử tự động và 28/28 quy tắc chất lượng dữ liệu đều đạt trên dữ liệu vận hành mà không làm mất gói tin hay sinh trùng khóa nghiệp vụ. Các thực nghiệm mở rộng tải trên ba kịch bản (từ 5 trạm chu kỳ 5 giây lên 50 trạm chu kỳ 0,5 giây, tương ứng 100,94 bản ghi/giây) chứng minh nền tảng mở rộng ổn định với độ trễ đầu - cuối p50 quanh 20 giây, tỉ số nén đạt 4,19x tại Silver ở quy mô 50 trạm, tối ưu compaction giảm 93,33\% số tệp nhỏ và tăng tốc truy vấn quét toàn bảng tới 3,78 lần, đồng thời hỗ trợ tiến hóa lược đồ và nạp bù dữ liệu từ vùng thô mà không gián đoạn dịch vụ.
+
+\vfill 
+
+\begin{flushright}
+    \begin{tabular}{c}
+        Hà Nội, ngày \dots\dots tháng \dots\dots năm 2026 \\[0.1cm]
+        Sinh viên thực hiện \\
+        \\[1cm] 
+        \textbf{Nguyễn Văn Nguyên}
+    \end{tabular}
+\end{flushright}

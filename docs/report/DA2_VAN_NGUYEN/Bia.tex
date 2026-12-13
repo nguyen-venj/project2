@@ -1,0 +1,42 @@
+\documentclass[DoAn.tex]{subfiles}
+\newcommand{\underwrite}[3][]{% \underwrite[<thickness>]{<numerator>}{<denominator>}
+  \genfrac{}{}{#1}{}{\textstyle #2}{\scriptstyle #3}
+}
+\begin{document}
+\begin{titlepage}
+\thispagestyle{empty}
+
+\begin{center}
+
+%--- Phần Header ---
+\textbf{\large ĐẠI HỌC BÁCH KHOA HÀ NỘI}\\
+\textbf{\large KHOA TOÁN - TIN}\\[1cm] 
+
+%--- Phần chèn Logo ---
+% Điều chỉnh width=... để phóng to/thu nhỏ logo theo ý muốn
+\includegraphics[width=4cm]{images/logo.png}\\[1.5cm]
+
+%--- Phần Tên đồ án ---
+\textbf{\Large ĐỒ ÁN 2}\\[1cm]
+\textbf{\large Xây dựng lakehouse và đường ống dữ liệu theo dõi chất lượng không khí và thời tiết}\\[1.5cm]
+
+%--- Phần Thông tin sinh viên ---
+\textbf{\large NGUYỄN VĂN NGUYÊN}\\
+\normalsize Email: nguyen.nv237375@sis.hust.edu.vn\\
+\normalsize Mã sinh viên: 20237375\\[0.2cm]
+\textbf{\normalsize Chuyên ngành Toán - Tin }\\[2.5cm]
+
+%--- Phần Chữ ký GVHD ---
+\begin{tabular}{l l c}
+\textbf{Giảng viên hướng dẫn:} & TS. Vũ Thành Nam \hspace{0.5cm} & \rule{5cm}{0.8pt} \\
+  & & \scriptsize Chữ ký của GVHD
+\end{tabular}
+
+%--- Phần Footer (Ngày tháng) ---
+\vfill
+
+\textbf{\large HÀ NỘI - 2026}
+
+\end{center}
+\end{titlepage}
+\end{document}
