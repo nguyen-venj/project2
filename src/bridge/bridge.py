@@ -25,6 +25,7 @@ from confluent_kafka import Producer
 MQTT_HOST = os.environ.get("MQTT_HOST", "mosquitto")
 MQTT_PORT = int(os.environ.get("MQTT_PORT", "1883"))
 TOPIC_FILTER = os.environ.get("MQTT_TOPIC_FILTER", "aq/+/+/telemetry")
+TOPIC_PREFIX = os.environ.get("MQTT_TOPIC_PREFIX", "aq")
 KAFKA_BOOTSTRAP = os.environ.get("KAFKA_BOOTSTRAP", "kafka:9092")
 KAFKA_TOPIC = os.environ.get("KAFKA_TOPIC", "aq.telemetry.raw")
 CLIENT_ID = os.environ.get("MQTT_CLIENT_ID", "aq-bridge")  # cố định để broker giữ phiên bền vững
@@ -49,9 +50,10 @@ def make_producer() -> Producer:
     })
 
 
-def station_from_topic(topic: str):
+def station_from_topic(topic: str, prefix: str | None = None):
     parts = topic.split("/")
-    if len(parts) == 4 and parts[0] == "aq" and parts[3] == "telemetry":
+    expected = TOPIC_PREFIX if prefix is None else prefix
+    if len(parts) == 4 and parts[0] == expected and parts[3] == "telemetry":
         return parts[2]
     return None
 

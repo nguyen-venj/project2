@@ -28,6 +28,9 @@ def parse_args(argv=None):
     p.add_argument("--speedup", type=float, default=None, help="1 = thời gian thực, 0 = nhanh nhất có thể")
     p.add_argument("--duration", type=float, default=None, help="thời lượng mô phỏng (giây)")
     p.add_argument("--start-time", default=None, help="thời điểm mô phỏng bắt đầu (ISO 8601, UTC)")
+    p.add_argument("--schema-ver", default=None, help="phiên bản schema của gói tin")
+    p.add_argument("--extra-sensors", default=None, help="danh sách cảm biến mở rộng cách nhau bởi dấu phẩy (vd: pm1,voc)")
+    p.add_argument("--topic-template", default=None, help="mẫu MQTT topic (vd: bench/{district_code}/{station_id}/telemetry)")
     p.add_argument("--no-faults", action="store_true", help="tắt chèn lỗi")
     p.add_argument("--dry-run", action="store_true", help="in gói ra màn hình, không gửi MQTT")
     p.add_argument("--mqtt-host", default=None)
@@ -54,6 +57,12 @@ def main(argv=None) -> int:
         sim.duration_s = args.duration
     if args.start_time is not None:
         sim.start_time = parse_time(args.start_time)
+    if args.schema_ver is not None:
+        sim.schema_ver = str(args.schema_ver)
+    if args.extra_sensors is not None:
+        sim.extra_sensors = tuple(x.strip() for x in args.extra_sensors.split(",") if x.strip())
+    if args.topic_template is not None:
+        cfg.mqtt.topic_template = str(args.topic_template)
     if args.no_faults:
         cfg.faults.enabled = False
 

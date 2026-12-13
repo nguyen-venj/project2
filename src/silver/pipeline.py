@@ -16,35 +16,60 @@ from .config import (
     validate_silver_partition_columns,
 )
 from .reference import ensure_dim_station, get_active_station_ids
-from .rules import CLEANSED_COLUMNS, LATE_COLUMNS, REJECTED_COLUMNS, split_and_clean_batch
+from .rules import (
+    CLEANSED_COLUMNS,
+    LATE_COLUMNS,
+    REJECTED_COLUMNS,
+    detect_unknown_json_fields,
+    split_and_clean_batch,
+)
 
 
 def log(msg: str) -> None:
     print(time.strftime("%Y-%m-%d %H:%M:%S"), msg, flush=True)
 
 
-def merge_cleansed(spark, df, table_uri: str, partition_by: tuple[str, ...]) -> int:
+def merge_cleansed(
+    spark,
+    df,
+    table_uri: str,
+    partition_by: tuple[str, ...],
+    extra_columns: Sequence[str] = (),
+    merge_schema: bool = False,
+    backfill_extra_cols: bool = False,
+) -> int:
     """Ghi nối idempotent vào bảng Delta cleansed.telemetry theo khóa (station_id, event_time)."""
     from delta.tables import DeltaTable
 
     count = df.count()
     if count == 0:
         return 0
-    ordered = df.select(*CLEANSED_COLUMNS)
+    extra_cols = tuple(dict.fromkeys(c for c in extra_columns if c and c not in CLEANSED_COLUMNS))
+    ordered = df.select(*(CLEANSED_COLUMNS + extra_cols))
     if not DeltaTable.isDeltaTable(spark, table_uri):
         ordered.write.format("delta").mode("append").partitionBy(*partition_by).save(table_uri)
         return count
 
-    target = DeltaTable.forPath(spark, table_uri)
-    (
-        target.alias("t")
-        .merge(
+    try:
+        prev_auto_merge = spark.conf.get("spark.databricks.delta.schema.autoMerge.enabled")
+    except Exception:
+        prev_auto_merge = "false"
+    if merge_schema:
+        spark.conf.set("spark.databricks.delta.schema.autoMerge.enabled", "true")
+    try:
+        target = DeltaTable.forPath(spark, table_uri)
+        merge_builder = target.alias("t").merge(
             ordered.alias("s"),
             "t.station_id = s.station_id AND t.event_time = s.event_time",
         )
-        .whenNotMatchedInsertAll()
-        .execute()
-    )
+        if backfill_extra_cols and extra_cols:
+            merge_builder = merge_builder.whenMatchedUpdate(
+                set={c: f"coalesce(t.{c}, s.{c})" for c in extra_cols}
+            )
+        merge_builder.whenNotMatchedInsertAll().execute()
+    finally:
+        if merge_schema:
+            spark.conf.set("spark.databricks.delta.schema.autoMerge.enabled", prev_auto_merge)
     return count
 
 
@@ -131,6 +156,9 @@ def start_silver_stream(
         raw_count = batch_df.count()
         if raw_count == 0:
             return
+        unknown_fields = detect_unknown_json_fields(batch_df, cfg.extra_measurement_columns)
+        if unknown_fields:
+            log(f"WARN Silver Batch {batch_id}: phat hien truong JSON la {unknown_fields} (bo qua theo schema hien hanh)")
         cleansed_df, rejected_df, late_df, new_wm = split_and_clean_batch(
             batch_df=batch_df,
             valid_station_ids=station_ids,
@@ -139,7 +167,14 @@ def start_silver_stream(
         )
         n_rejected = merge_quarantine(spark, rejected_df, rejected_uri, REJECTED_COLUMNS)
         n_late = merge_quarantine(spark, late_df, late_uri, LATE_COLUMNS)
-        n_cleansed = merge_cleansed(spark, cleansed_df, cleansed_uri, cfg.partition_by)
+        n_cleansed = merge_cleansed(
+            spark,
+            cleansed_df,
+            cleansed_uri,
+            cfg.partition_by,
+            extra_columns=cfg.extra_measurement_columns,
+            merge_schema=cfg.merge_schema,
+        )
         state["watermark"] = new_wm
         wm_str = new_wm.isoformat() if new_wm else "None"
         log(

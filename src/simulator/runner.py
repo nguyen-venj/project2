@@ -47,8 +47,17 @@ def run(cfg: AppConfig, stations: list, publisher, sent_log: SentLog,
     topic_of = {st.station_id: cfg.mqtt.topic_template.format(
         district_code=st.district_code, station_id=st.station_id) for st in stations}
 
-    factories = {st.station_id: PacketFactory(st.station_id, st.scale, sim.seed,
-                                              sim.utc_offset_hours, sim.schema_ver) for st in stations}
+    factories = {
+        st.station_id: PacketFactory(
+            st.station_id,
+            st.scale,
+            sim.seed,
+            sim.utc_offset_hours,
+            sim.schema_ver,
+            extra_sensors=sim.extra_sensors,
+        )
+        for st in stations
+    }
     injectors = {st.station_id: FaultInjector(st.station_id, cfg.faults, sim.seed) for st in stations}
 
     heap, counter = [], itertools.count()
@@ -127,6 +136,8 @@ def run(cfg: AppConfig, stations: list, publisher, sent_log: SentLog,
             "stations": len(stations), "interval_s": dt, "seed": sim.seed, "speedup": sim.speedup,
             "duration_s": sim.duration_s, "faults_enabled": cfg.faults.enabled,
             "sim_start": format_ts(sim_start),
+            "schema_ver": sim.schema_ver,
+            "extra_sensors": list(sim.extra_sensors),
         },
         "unique_packets_generated": len(unique_ids),
         "transmissions": stats["transmissions"],

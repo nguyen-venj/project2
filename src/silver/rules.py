@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from functools import reduce
 from operator import or_
-from typing import Iterable, Optional, Tuple
+from typing import Iterable, Optional, Sequence, Tuple
 
 from .config import SilverConfig
 
@@ -62,7 +62,7 @@ LATE_COLUMNS = (
 )
 
 
-def get_payload_schema():
+def get_payload_schema(extra_columns: Sequence[str] = ()):
     """Schema tường minh của gói tin JSON nguồn (giữ event_time dạng string để parse an toàn)."""
     from pyspark.sql.types import DoubleType, LongType, StringType, StructField, StructType
 
@@ -75,7 +75,36 @@ def get_payload_schema():
     ]
     for col_name in MEASUREMENT_COLUMNS:
         fields.append(StructField(col_name, DoubleType(), True))
+    seen = set(MEASUREMENT_COLUMNS) | {"packet_id", "station_id", "seq_no", "schema_ver", "event_time"}
+    for col_name in extra_columns:
+        c = str(col_name).strip()
+        if c and c not in seen:
+            fields.append(StructField(c, DoubleType(), True))
+            seen.add(c)
     return StructType(fields)
+
+
+def detect_unknown_json_fields(batch_df, extra_columns: Sequence[str] = ()) -> list[str]:
+    """Phát hiện các trường JSON lạ chưa được khai báo trong schema Silver."""
+    from pyspark.sql import functions as F
+
+    known = {
+        "packet_id",
+        "station_id",
+        "seq_no",
+        "schema_ver",
+        "event_time",
+        *MEASUREMENT_COLUMNS,
+        *(str(c).strip() for c in extra_columns if str(c).strip()),
+    }
+    keys_df = (
+        batch_df.select(F.from_json(F.col("payload_raw"), "map<string, string>").alias("_m"))
+        .filter(F.col("_m").isNotNull())
+        .select(F.explode(F.map_keys(F.col("_m"))).alias("_k"))
+        .distinct()
+    )
+    found = [str(r["_k"]) for r in keys_df.collect() if r["_k"] is not None]
+    return sorted(k for k in found if k not in known)
 
 
 def _as_utc(dt: Optional[datetime]) -> Optional[datetime]:
@@ -110,7 +139,15 @@ def split_and_clean_batch(
     from pyspark.sql import functions as F
 
     station_list = sorted({str(s) for s in valid_station_ids if s})
-    schema = get_payload_schema()
+    extra_cols = tuple(
+        dict.fromkeys(
+            str(c).strip()
+            for c in getattr(cfg, "extra_measurement_columns", ())
+            if c and str(c).strip() and str(c).strip() not in MEASUREMENT_COLUMNS
+        )
+    )
+    all_meas_cols = MEASUREMENT_COLUMNS + extra_cols
+    schema = get_payload_schema(extra_cols)
     wm_utc = _as_utc(current_watermark)
 
     raw_trimmed = F.trim(F.col("payload_raw"))
@@ -177,7 +214,7 @@ def split_and_clean_batch(
             "station_id": F.col("_raw_sid"),
             "seq_no": F.col("parsed.seq_no"),
             "schema_ver": F.coalesce(F.col("parsed.schema_ver"), F.lit("1.0")),
-            **{col_name: F.col(f"parsed.{col_name}") for col_name in MEASUREMENT_COLUMNS},
+            **{col_name: F.col(f"parsed.{col_name}") for col_name in all_meas_cols},
         }
     )
 
@@ -217,7 +254,7 @@ def split_and_clean_batch(
     in_wm_df = in_wm_df.withColumn("_q6_fail", q6_cond)
 
     # Q5: đánh dấu vi phạm trước khi đặt về NULL (gộp projection phẳng tránh lồng Project)
-    bounded_cols = [c for c in MEASUREMENT_COLUMNS if c in cfg.physical_bounds]
+    bounded_cols = [c for c in all_meas_cols if c in cfg.physical_bounds]
     if bounded_cols:
         in_wm_df = in_wm_df.withColumns(
             {
@@ -279,7 +316,7 @@ def split_and_clean_batch(
     cleansed_df = (
         in_wm_df.withColumn("_rn", F.row_number().over(dedup_win))
         .filter(F.col("_rn") == 1)
-        .select(*CLEANSED_COLUMNS)
+        .select(*(CLEANSED_COLUMNS + extra_cols))
     )
 
     # Cập nhật watermark chỉ từ bản ghi không vi phạm Q4 để tránh đồng hồ lệch dương kéo watermark

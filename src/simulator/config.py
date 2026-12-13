@@ -49,6 +49,7 @@ class SimConfig:
     start_time: Optional[datetime] = None
     duration_s: Optional[float] = None
     schema_ver: str = "1.0"
+    extra_sensors: tuple[str, ...] = ()
 
 
 @dataclass
@@ -100,6 +101,7 @@ def load_config(path: str) -> AppConfig:
         start_time=parse_time(s.get("start_time")),
         duration_s=(float(s["duration_s"]) if s.get("duration_s") is not None else None),
         schema_ver=str(s.get("schema_ver", "1.0")),
+        extra_sensors=tuple(str(x).strip() for x in (s.get("extra_sensors") or ()) if str(x).strip()),
     )
 
     m = raw.get("mqtt", {})

@@ -77,6 +77,8 @@ class SilverConfig:
     stuck_columns: Tuple[str, ...] = DEFAULT_STUCK_COLUMNS
     stuck_min_consecutive: int = 20
     stuck_min_duration_s: int = 140
+    extra_measurement_columns: Tuple[str, ...] = ()
+    merge_schema: bool = False
 
 
 def validate_silver_partition_columns(columns: tuple[str, ...] | list[str]) -> tuple[str, ...]:
@@ -105,6 +107,7 @@ def load_silver_config(config_path: str | None = None) -> SilverConfig:
         reference = raw.get("reference", {})
         streaming = raw.get("streaming", {})
         quality = raw.get("quality", {})
+        schema_cfg = raw.get("schema", {})
 
         if "bronze_path" in tables:
             cfg.bronze_path = str(tables["bronze_path"])
@@ -157,6 +160,13 @@ def load_silver_config(config_path: str | None = None) -> SilverConfig:
             cfg.stuck_min_consecutive = int(quality["stuck_min_consecutive"])
         if "stuck_min_duration_s" in quality:
             cfg.stuck_min_duration_s = int(quality["stuck_min_duration_s"])
+
+        if "extra_measurement_columns" in schema_cfg:
+            cfg.extra_measurement_columns = tuple(
+                str(c).strip() for c in (schema_cfg["extra_measurement_columns"] or ()) if str(c).strip()
+            )
+        if "merge_schema" in schema_cfg:
+            cfg.merge_schema = bool(schema_cfg["merge_schema"])
 
     cfg.partition_by = validate_silver_partition_columns(cfg.partition_by)
     return cfg

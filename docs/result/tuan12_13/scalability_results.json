@@ -1,0 +1,1065 @@
+{
+  "experiment": "scalability",
+  "streaming": {
+    "S0": {
+      "scenario": "S0",
+      "label": "Cơ sở (5 trạm, 5s)",
+      "stations": 5,
+      "interval_s": 5.0,
+      "target_rate_rps": 1.0,
+      "kafka_topic": "aq.telemetry.bench_live_s0",
+      "kafka_partitions": 5,
+      "sim_wall_s": 91.004,
+      "sim_max_lag_s": 0.0,
+      "unique_packets_sent": 90,
+      "transmissions_sent": 93,
+      "bronze_drained": true,
+      "silver_drained": true,
+      "bronze_rows": 93,
+      "bronze_unique_packets": 90,
+      "missing_unique_packets": 0,
+      "cleansed_rows": 90,
+      "duplicate_business_keys": 0,
+      "actual_ingest_rate_rps": 1.02,
+      "bronze_stream_rate_rps": {
+        "count": 10,
+        "min": 0.91,
+        "mean": 3.364,
+        "p50": 3.68,
+        "p95": 4.176,
+        "p99": 4.259,
+        "max": 4.28
+      },
+      "silver_stream_rate_rps": {
+        "count": 10,
+        "min": 5.03,
+        "mean": 9.955,
+        "p50": 10.79,
+        "p95": 12.502,
+        "p99": 12.66,
+        "max": 12.7
+      },
+      "latency": {
+        "mqtt_to_kafka_ms": {
+          "count": 84,
+          "min": 95.0,
+          "mean": 109.964,
+          "p50": 108.0,
+          "p95": 154.35,
+          "p99": 157.0,
+          "max": 157.0
+        },
+        "bronze_ingest_s": {
+          "count": 84,
+          "min": 2.679,
+          "mean": 5.24,
+          "p50": 7.679,
+          "p95": 7.685,
+          "p99": 7.685,
+          "max": 7.685
+        },
+        "silver_process_s": {
+          "count": 84,
+          "min": 13.71,
+          "mean": 14.632,
+          "p50": 14.013,
+          "p95": 16.104,
+          "p99": 16.104,
+          "max": 16.104
+        },
+        "e2e_stream_s": {
+          "count": 84,
+          "min": 16.389,
+          "mean": 19.872,
+          "p50": 21.389,
+          "p95": 23.766,
+          "p99": 23.789,
+          "max": 23.789
+        }
+      },
+      "bronze_batches_count": 10,
+      "silver_batches_count": 10
+    },
+    "S1": {
+      "scenario": "S1",
+      "label": "Trung bình (20 trạm, 1s)",
+      "stations": 20,
+      "interval_s": 1.0,
+      "target_rate_rps": 20.0,
+      "kafka_topic": "aq.telemetry.bench_live_s1",
+      "kafka_partitions": 10,
+      "sim_wall_s": 91.052,
+      "sim_max_lag_s": 0.0,
+      "unique_packets_sent": 1800,
+      "transmissions_sent": 1837,
+      "bronze_drained": true,
+      "silver_drained": true,
+      "bronze_rows": 1837,
+      "bronze_unique_packets": 1800,
+      "missing_unique_packets": 0,
+      "cleansed_rows": 1799,
+      "duplicate_business_keys": 0,
+      "actual_ingest_rate_rps": 20.18,
+      "bronze_stream_rate_rps": {
+        "count": 10,
+        "min": 18.62,
+        "mean": 39.965,
+        "p50": 44.855,
+        "p95": 50.454,
+        "p99": 51.131,
+        "max": 51.3
+      },
+      "silver_stream_rate_rps": {
+        "count": 9,
+        "min": 51.95,
+        "mean": 157.194,
+        "p50": 148.2,
+        "p95": 266.52,
+        "p99": 292.456,
+        "max": 298.94
+      },
+      "latency": {
+        "mqtt_to_kafka_ms": {
+          "count": 1743,
+          "min": 94.0,
+          "mean": 98.993,
+          "p50": 98.0,
+          "p95": 105.0,
+          "p99": 133.0,
+          "max": 134.0
+        },
+        "bronze_ingest_s": {
+          "count": 1743,
+          "min": 0.854,
+          "mean": 5.36,
+          "p50": 5.854,
+          "p95": 9.856,
+          "p99": 9.865,
+          "max": 9.865
+        },
+        "silver_process_s": {
+          "count": 1743,
+          "min": 8.514,
+          "mean": 15.359,
+          "p50": 15.169,
+          "p95": 25.166,
+          "p99": 25.166,
+          "max": 25.166
+        },
+        "e2e_stream_s": {
+          "count": 1743,
+          "min": 9.37,
+          "mean": 20.719,
+          "p50": 20.353,
+          "p95": 31.025,
+          "p99": 35.025,
+          "max": 35.025
+        }
+      },
+      "bronze_batches_count": 10,
+      "silver_batches_count": 9
+    },
+    "S2": {
+      "scenario": "S2",
+      "label": "Cao tải (50 trạm, 0.5s)",
+      "stations": 50,
+      "interval_s": 0.5,
+      "target_rate_rps": 100.0,
+      "kafka_topic": "aq.telemetry.bench_live_s2",
+      "kafka_partitions": 10,
+      "sim_wall_s": 91.032,
+      "sim_max_lag_s": 0.0,
+      "unique_packets_sent": 9000,
+      "transmissions_sent": 9189,
+      "bronze_drained": true,
+      "silver_drained": true,
+      "bronze_rows": 9189,
+      "bronze_unique_packets": 9000,
+      "missing_unique_packets": 0,
+      "cleansed_rows": 8994,
+      "duplicate_business_keys": 0,
+      "actual_ingest_rate_rps": 100.94,
+      "bronze_stream_rate_rps": {
+        "count": 10,
+        "min": 38.91,
+        "mean": 200.462,
+        "p50": 233.15,
+        "p95": 278.429,
+        "p99": 304.238,
+        "max": 310.69
+      },
+      "silver_stream_rate_rps": {
+        "count": 9,
+        "min": 63.92,
+        "mean": 763.606,
+        "p50": 763.75,
+        "p95": 1256.452,
+        "p99": 1396.586,
+        "max": 1431.62
+      },
+      "latency": {
+        "mqtt_to_kafka_ms": {
+          "count": 8736,
+          "min": 136.0,
+          "mean": 144.16,
+          "p50": 144.0,
+          "p95": 149.0,
+          "p99": 153.0,
+          "max": 190.0
+        },
+        "bronze_ingest_s": {
+          "count": 8736,
+          "min": 0.557,
+          "mean": 5.309,
+          "p50": 5.557,
+          "p95": 9.564,
+          "p99": 10.061,
+          "max": 10.064
+        },
+        "silver_process_s": {
+          "count": 8736,
+          "min": 10.513,
+          "mean": 14.785,
+          "p50": 14.854,
+          "p95": 20.863,
+          "p99": 20.863,
+          "max": 20.863
+        },
+        "e2e_stream_s": {
+          "count": 8736,
+          "min": 11.071,
+          "mean": 20.094,
+          "p50": 19.839,
+          "p95": 28.424,
+          "p99": 30.424,
+          "max": 30.924
+        }
+      },
+      "bronze_batches_count": 10,
+      "silver_batches_count": 9
+    }
+  },
+  "volume": {
+    "S0": {
+      "scenario": "S0",
+      "label": "Cơ sở (5 trạm, 5s)",
+      "stations": 5,
+      "interval_s": 5.0,
+      "target_rate_rps": 1.0,
+      "kafka_topic": "aq.telemetry.bench_vol_s0",
+      "kafka_partitions": 5,
+      "sim_unique_packets": 3600,
+      "sim_transmissions": 3668,
+      "kafka_publish_wall_s": 0.5909,
+      "kafka_publish_rps": 6207.48,
+      "raw_json_bytes": 1150401,
+      "avg_packet_bytes": 313.63,
+      "throughput": {
+        "bronze_wall_s": 3.375,
+        "bronze_rows_per_sec": 1086.81,
+        "silver_wall_s": 18.618,
+        "silver_rows_per_sec": 197.01,
+        "q7_q8_wall_s": 17.292,
+        "q7_q8_rows_per_sec": 208.19,
+        "gold_hourly_wall_s": 6.959
+      },
+      "quality_and_integrity": {
+        "duplicate_business_keys": 0,
+        "q7_flagged": 15,
+        "q8_flagged": 632,
+        "q8_flagged_pct": 17.556,
+        "rejected_rows": 0,
+        "late_rows": 0,
+        "station_hours_written": 7,
+        "district_hours_written": 7
+      },
+      "storage": {
+        "raw_json": {
+          "bytes_1h": 1150401,
+          "mb_1h": 1.097,
+          "mb_1d": 26.33,
+          "gb_30d": 0.771,
+          "gb_1y": 9.39
+        },
+        "bronze": {
+          "exists": true,
+          "num_files": 3,
+          "size_bytes": 372711,
+          "avg_file_size_kb": 121.33,
+          "row_count": 3668,
+          "partition_columns": [
+            "ingest_date"
+          ],
+          "version": 0,
+          "extrapolated": {
+            "bytes_1h": 372711,
+            "mb_1h": 0.355,
+            "mb_1d": 8.53,
+            "gb_30d": 0.25,
+            "gb_1y": 3.04
+          }
+        },
+        "silver": {
+          "exists": true,
+          "num_files": 200,
+          "size_bytes": 1906542,
+          "avg_file_size_kb": 9.31,
+          "row_count": 3600,
+          "partition_columns": [
+            "event_date"
+          ],
+          "version": 0,
+          "extrapolated": {
+            "bytes_1h": 1906542,
+            "mb_1h": 1.818,
+            "mb_1d": 43.64,
+            "gb_30d": 1.278,
+            "gb_1y": 15.55
+          }
+        },
+        "fact_hourly": {
+          "exists": true,
+          "num_files": 2,
+          "size_bytes": 30780,
+          "avg_file_size_kb": 15.03,
+          "row_count": 7,
+          "partition_columns": [
+            "event_date"
+          ],
+          "version": 0,
+          "extrapolated": {
+            "bytes_1h": 30780,
+            "mb_1h": 0.029,
+            "mb_1d": 0.7,
+            "gb_30d": 0.021,
+            "gb_1y": 0.25
+          }
+        },
+        "agg_district_hourly": {
+          "exists": true,
+          "num_files": 2,
+          "size_bytes": 24889,
+          "avg_file_size_kb": 12.15,
+          "row_count": 7,
+          "partition_columns": [
+            "event_date"
+          ],
+          "version": 0
+        },
+        "total_lakehouse": {
+          "bytes_1h": 2334922,
+          "mb_1h": 2.227,
+          "mb_1d": 53.44,
+          "gb_30d": 1.566,
+          "gb_1y": 19.05
+        },
+        "compression_ratio_raw_json_to_bronze": 3.09,
+        "compression_ratio_raw_json_to_silver": 0.6
+      },
+      "tables": {
+        "raw": "experiments/week12_13/volume/s0/raw/telemetry",
+        "cleansed": "experiments/week12_13/volume/s0/cleansed/telemetry",
+        "fact_hourly": "experiments/week12_13/volume/s0/curated/fact_aq_hourly",
+        "agg_district_hourly": "experiments/week12_13/volume/s0/curated/agg_district_hourly"
+      }
+    },
+    "S1": {
+      "scenario": "S1",
+      "label": "Trung bình (20 trạm, 1s)",
+      "stations": 20,
+      "interval_s": 1.0,
+      "target_rate_rps": 20.0,
+      "kafka_topic": "aq.telemetry.bench_vol_s1",
+      "kafka_partitions": 10,
+      "sim_unique_packets": 72000,
+      "sim_transmissions": 73482,
+      "kafka_publish_wall_s": 3.8401,
+      "kafka_publish_rps": 19135.44,
+      "raw_json_bytes": 23113454,
+      "avg_packet_bytes": 314.55,
+      "throughput": {
+        "bronze_wall_s": 4.007,
+        "bronze_rows_per_sec": 18338.41,
+        "silver_wall_s": 20.323,
+        "silver_rows_per_sec": 3615.71,
+        "q7_q8_wall_s": 21.099,
+        "q7_q8_rows_per_sec": 3412.48,
+        "gold_hourly_wall_s": 7.014
+      },
+      "quality_and_integrity": {
+        "duplicate_business_keys": 0,
+        "q7_flagged": 355,
+        "q8_flagged": 916,
+        "q8_flagged_pct": 1.272,
+        "rejected_rows": 0,
+        "late_rows": 0,
+        "station_hours_written": 48,
+        "district_hours_written": 15
+      },
+      "storage": {
+        "raw_json": {
+          "bytes_1h": 23113454,
+          "mb_1h": 22.043,
+          "mb_1d": 529.02,
+          "gb_30d": 15.499,
+          "gb_1y": 188.57
+        },
+        "bronze": {
+          "exists": true,
+          "num_files": 10,
+          "size_bytes": 7085873,
+          "avg_file_size_kb": 691.98,
+          "row_count": 73482,
+          "partition_columns": [
+            "ingest_date"
+          ],
+          "version": 0,
+          "extrapolated": {
+            "bytes_1h": 7085873,
+            "mb_1h": 6.758,
+            "mb_1d": 162.18,
+            "gb_30d": 4.751,
+            "gb_1y": 57.81
+          }
+        },
+        "silver": {
+          "exists": true,
+          "num_files": 200,
+          "size_bytes": 7805008,
+          "avg_file_size_kb": 38.11,
+          "row_count": 72000,
+          "partition_columns": [
+            "event_date"
+          ],
+          "version": 0,
+          "extrapolated": {
+            "bytes_1h": 7805008,
+            "mb_1h": 7.443,
+            "mb_1d": 178.64,
+            "gb_30d": 5.234,
+            "gb_1y": 63.68
+          }
+        },
+        "fact_hourly": {
+          "exists": true,
+          "num_files": 2,
+          "size_bytes": 35098,
+          "avg_file_size_kb": 17.14,
+          "row_count": 48,
+          "partition_columns": [
+            "event_date"
+          ],
+          "version": 0,
+          "extrapolated": {
+            "bytes_1h": 35098,
+            "mb_1h": 0.033,
+            "mb_1d": 0.8,
+            "gb_30d": 0.024,
+            "gb_1y": 0.29
+          }
+        },
+        "agg_district_hourly": {
+          "exists": true,
+          "num_files": 2,
+          "size_bytes": 25530,
+          "avg_file_size_kb": 12.47,
+          "row_count": 15,
+          "partition_columns": [
+            "event_date"
+          ],
+          "version": 0
+        },
+        "total_lakehouse": {
+          "bytes_1h": 14951509,
+          "mb_1h": 14.259,
+          "mb_1d": 342.21,
+          "gb_30d": 10.026,
+          "gb_1y": 121.98
+        },
+        "compression_ratio_raw_json_to_bronze": 3.26,
+        "compression_ratio_raw_json_to_silver": 2.96
+      },
+      "tables": {
+        "raw": "experiments/week12_13/volume/s1/raw/telemetry",
+        "cleansed": "experiments/week12_13/volume/s1/cleansed/telemetry",
+        "fact_hourly": "experiments/week12_13/volume/s1/curated/fact_aq_hourly",
+        "agg_district_hourly": "experiments/week12_13/volume/s1/curated/agg_district_hourly"
+      }
+    },
+    "S2": {
+      "scenario": "S2",
+      "label": "Cao tải (50 trạm, 0.5s)",
+      "stations": 50,
+      "interval_s": 0.5,
+      "target_rate_rps": 100.0,
+      "kafka_topic": "aq.telemetry.bench_vol_s2",
+      "kafka_partitions": 10,
+      "sim_unique_packets": 360000,
+      "sim_transmissions": 367343,
+      "kafka_publish_wall_s": 17.4289,
+      "kafka_publish_rps": 21076.66,
+      "raw_json_bytes": 115661138,
+      "avg_packet_bytes": 314.86,
+      "throughput": {
+        "bronze_wall_s": 6.042,
+        "bronze_rows_per_sec": 60798.25,
+        "silver_wall_s": 41.196,
+        "silver_rows_per_sec": 8916.96,
+        "q7_q8_wall_s": 64.658,
+        "q7_q8_rows_per_sec": 5567.76,
+        "gold_hourly_wall_s": 6.88
+      },
+      "quality_and_integrity": {
+        "duplicate_business_keys": 0,
+        "q7_flagged": 1745,
+        "q8_flagged": 7901,
+        "q8_flagged_pct": 2.195,
+        "rejected_rows": 0,
+        "late_rows": 0,
+        "station_hours_written": 140,
+        "district_hours_written": 15
+      },
+      "storage": {
+        "raw_json": {
+          "bytes_1h": 115661138,
+          "mb_1h": 110.303,
+          "mb_1d": 2647.27,
+          "gb_30d": 77.557,
+          "gb_1y": 943.61
+        },
+        "bronze": {
+          "exists": true,
+          "num_files": 20,
+          "size_bytes": 35610797,
+          "avg_file_size_kb": 1738.81,
+          "row_count": 367343,
+          "partition_columns": [
+            "ingest_date"
+          ],
+          "version": 1,
+          "extrapolated": {
+            "bytes_1h": 35610797,
+            "mb_1h": 33.961,
+            "mb_1d": 815.07,
+            "gb_30d": 23.879,
+            "gb_1y": 290.53
+          }
+        },
+        "silver": {
+          "exists": true,
+          "num_files": 200,
+          "size_bytes": 27632817,
+          "avg_file_size_kb": 134.93,
+          "row_count": 360000,
+          "partition_columns": [
+            "event_date"
+          ],
+          "version": 0,
+          "extrapolated": {
+            "bytes_1h": 27632817,
+            "mb_1h": 26.353,
+            "mb_1d": 632.46,
+            "gb_30d": 18.529,
+            "gb_1y": 225.44
+          }
+        },
+        "fact_hourly": {
+          "exists": true,
+          "num_files": 2,
+          "size_bytes": 42856,
+          "avg_file_size_kb": 20.93,
+          "row_count": 140,
+          "partition_columns": [
+            "event_date"
+          ],
+          "version": 0,
+          "extrapolated": {
+            "bytes_1h": 42856,
+            "mb_1h": 0.041,
+            "mb_1d": 0.98,
+            "gb_30d": 0.029,
+            "gb_1y": 0.35
+          }
+        },
+        "agg_district_hourly": {
+          "exists": true,
+          "num_files": 2,
+          "size_bytes": 25497,
+          "avg_file_size_kb": 12.45,
+          "row_count": 15,
+          "partition_columns": [
+            "event_date"
+          ],
+          "version": 0
+        },
+        "total_lakehouse": {
+          "bytes_1h": 63311967,
+          "mb_1h": 60.379,
+          "mb_1d": 1449.1,
+          "gb_30d": 42.454,
+          "gb_1y": 516.52
+        },
+        "compression_ratio_raw_json_to_bronze": 3.25,
+        "compression_ratio_raw_json_to_silver": 4.19
+      },
+      "tables": {
+        "raw": "experiments/week12_13/volume/s2/raw/telemetry",
+        "cleansed": "experiments/week12_13/volume/s2/cleansed/telemetry",
+        "fact_hourly": "experiments/week12_13/volume/s2/curated/fact_aq_hourly",
+        "agg_district_hourly": "experiments/week12_13/volume/s2/curated/agg_district_hourly"
+      }
+    }
+  },
+  "trino_queries": {
+    "S0": {
+      "Q_A_silver_full_groupby": {
+        "median_ms": 146.62,
+        "mean_ms": 141.884,
+        "p95_ms": 157.51,
+        "min_ms": 110.31,
+        "max_ms": 159.19,
+        "runs_ms": [
+          150.79,
+          146.62,
+          159.19,
+          142.51,
+          110.31
+        ],
+        "result_rows": 5,
+        "sample": [
+          [
+            "ST03",
+            720,
+            75.63
+          ],
+          [
+            "ST04",
+            720,
+            69.54
+          ],
+          [
+            "ST05",
+            720,
+            53.56
+          ],
+          [
+            "ST01",
+            720,
+            61.2
+          ],
+          [
+            "ST02",
+            720,
+            50.65
+          ]
+        ]
+      },
+      "Q_B_silver_single_station": {
+        "median_ms": 118.91,
+        "mean_ms": 120.798,
+        "p95_ms": 134.62,
+        "min_ms": 112.41,
+        "max_ms": 137.89,
+        "runs_ms": [
+          118.91,
+          121.54,
+          112.41,
+          113.24,
+          137.89
+        ],
+        "result_rows": 1,
+        "sample": [
+          [
+            720,
+            61.2,
+            874.5
+          ]
+        ]
+      },
+      "Q_C_gold_hourly_read": {
+        "median_ms": 81.71,
+        "mean_ms": 81.288,
+        "p95_ms": 84.948,
+        "min_ms": 76.7,
+        "max_ms": 84.99,
+        "runs_ms": [
+          81.71,
+          84.99,
+          84.78,
+          76.7,
+          78.26
+        ],
+        "result_rows": 7,
+        "sample": [
+          [
+            "ST02",
+            null,
+            null
+          ],
+          [
+            "ST02",
+            null,
+            null
+          ],
+          [
+            "ST03",
+            null,
+            null
+          ],
+          [
+            "ST05",
+            null,
+            null
+          ],
+          [
+            "ST04",
+            null,
+            null
+          ]
+        ]
+      },
+      "Q_D_raw_json_parse": {
+        "median_ms": 97.91,
+        "mean_ms": 109.282,
+        "p95_ms": 152.974,
+        "min_ms": 83.41,
+        "max_ms": 165.09,
+        "runs_ms": [
+          165.09,
+          97.91,
+          95.49,
+          83.41,
+          104.51
+        ],
+        "result_rows": 5,
+        "sample": [
+          [
+            "ST05",
+            733,
+            53.57
+          ],
+          [
+            "ST03",
+            737,
+            75.62
+          ],
+          [
+            "ST04",
+            734,
+            69.52
+          ],
+          [
+            "ST01",
+            730,
+            61.2
+          ],
+          [
+            "ST02",
+            734,
+            50.65
+          ]
+        ]
+      }
+    },
+    "S1": {
+      "Q_A_silver_full_groupby": {
+        "median_ms": 128.17,
+        "mean_ms": 146.804,
+        "p95_ms": 214.908,
+        "min_ms": 92.25,
+        "max_ms": 227.5,
+        "runs_ms": [
+          128.17,
+          121.56,
+          164.54,
+          227.5,
+          92.25
+        ],
+        "result_rows": 20,
+        "sample": [
+          [
+            "ST12",
+            3600,
+            79.81
+          ],
+          [
+            "ST03",
+            3600,
+            77.91
+          ],
+          [
+            "ST04",
+            3600,
+            68.85
+          ],
+          [
+            "ST05",
+            3600,
+            52.01
+          ],
+          [
+            "ST06",
+            3600,
+            61.05
+          ]
+        ]
+      },
+      "Q_B_silver_single_station": {
+        "median_ms": 139.28,
+        "mean_ms": 137.526,
+        "p95_ms": 155.734,
+        "min_ms": 114.18,
+        "max_ms": 158.22,
+        "runs_ms": [
+          145.79,
+          158.22,
+          114.18,
+          130.16,
+          139.28
+        ],
+        "result_rows": 1,
+        "sample": [
+          [
+            3600,
+            62.82,
+            903.7
+          ]
+        ]
+      },
+      "Q_C_gold_hourly_read": {
+        "median_ms": 57.77,
+        "mean_ms": 59.244,
+        "p95_ms": 66.54,
+        "min_ms": 53.47,
+        "max_ms": 68.45,
+        "runs_ms": [
+          57.77,
+          57.63,
+          68.45,
+          58.9,
+          53.47
+        ],
+        "result_rows": 48,
+        "sample": [
+          [
+            "ST11",
+            null,
+            null
+          ],
+          [
+            "ST11",
+            null,
+            null
+          ],
+          [
+            "ST12",
+            null,
+            null
+          ],
+          [
+            "ST03",
+            null,
+            null
+          ],
+          [
+            "ST13",
+            null,
+            null
+          ]
+        ]
+      },
+      "Q_D_raw_json_parse": {
+        "median_ms": 218.66,
+        "mean_ms": 212.896,
+        "p95_ms": 252.024,
+        "min_ms": 167.84,
+        "max_ms": 255.7,
+        "runs_ms": [
+          255.7,
+          237.32,
+          184.96,
+          218.66,
+          167.84
+        ],
+        "result_rows": 20,
+        "sample": [
+          [
+            "ST09",
+            3674,
+            53.82
+          ],
+          [
+            "ST20",
+            3671,
+            49.48
+          ],
+          [
+            "ST15",
+            3679,
+            78.78
+          ],
+          [
+            "ST10",
+            3694,
+            52.87
+          ],
+          [
+            "ST14",
+            3668,
+            65.32
+          ]
+        ]
+      }
+    },
+    "S2": {
+      "Q_A_silver_full_groupby": {
+        "median_ms": 80.2,
+        "mean_ms": 85.708,
+        "p95_ms": 103.742,
+        "min_ms": 73.16,
+        "max_ms": 107.86,
+        "runs_ms": [
+          107.86,
+          80.05,
+          87.27,
+          80.2,
+          73.16
+        ],
+        "result_rows": 50,
+        "sample": [
+          [
+            "ST09",
+            7200,
+            52.25
+          ],
+          [
+            "ST10",
+            7200,
+            53.58
+          ],
+          [
+            "ST14",
+            7200,
+            64.95
+          ],
+          [
+            "ST15",
+            7200,
+            78.74
+          ],
+          [
+            "ST20",
+            7200,
+            47.13
+          ]
+        ]
+      },
+      "Q_B_silver_single_station": {
+        "median_ms": 100.9,
+        "mean_ms": 108.626,
+        "p95_ms": 129.596,
+        "min_ms": 92.85,
+        "max_ms": 130.5,
+        "runs_ms": [
+          125.98,
+          130.5,
+          100.9,
+          92.85,
+          92.9
+        ],
+        "result_rows": 1,
+        "sample": [
+          [
+            7200,
+            62.6,
+            909.5
+          ]
+        ]
+      },
+      "Q_C_gold_hourly_read": {
+        "median_ms": 67.38,
+        "mean_ms": 67.126,
+        "p95_ms": 84.052,
+        "min_ms": 52.04,
+        "max_ms": 86.24,
+        "runs_ms": [
+          52.04,
+          86.24,
+          75.3,
+          54.67,
+          67.38
+        ],
+        "result_rows": 140,
+        "sample": [
+          [
+            "ST27",
+            null,
+            null
+          ],
+          [
+            "ST28",
+            null,
+            null
+          ],
+          [
+            "ST01",
+            null,
+            null
+          ],
+          [
+            "ST29",
+            null,
+            null
+          ],
+          [
+            "ST30",
+            null,
+            null
+          ]
+        ]
+      },
+      "Q_D_raw_json_parse": {
+        "median_ms": 618.78,
+        "mean_ms": 626.758,
+        "p95_ms": 728.59,
+        "min_ms": 542.68,
+        "max_ms": 744.67,
+        "runs_ms": [
+          744.67,
+          563.39,
+          542.68,
+          664.27,
+          618.78
+        ],
+        "result_rows": 50,
+        "sample": [
+          [
+            "ST37",
+            7350,
+            79.57
+          ],
+          [
+            "ST12",
+            7330,
+            81.6
+          ],
+          [
+            "ST23",
+            7352,
+            83.3
+          ],
+          [
+            "ST41",
+            7362,
+            74.27
+          ],
+          [
+            "ST39",
+            7344,
+            60.46
+          ]
+        ]
+      }
+    }
+  }
+}

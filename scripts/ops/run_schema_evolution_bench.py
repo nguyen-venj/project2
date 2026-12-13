@@ -1,0 +1,40 @@
+"""CLI chạy thực nghiệm 3: đánh giá Schema Evolution (v1.0 -> v2.0, backfill và Time Travel)."""
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from typing import Sequence
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src"))
+
+from benchmark.common import write_json_report  # noqa: E402
+from benchmark.config import load_benchmark_config  # noqa: E402
+from benchmark.schema_evolution import run_schema_evolution_experiment  # noqa: E402
+from lakehouse.spark_session import get_spark  # noqa: E402
+
+
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    ap = argparse.ArgumentParser(description="Chạy benchmark Schema Evolution")
+    ap.add_argument("--config", default="config/benchmark.yaml")
+    ap.add_argument("--output-json", default="data/reconcile/schema_evolution_results.json")
+    return ap.parse_args(argv)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = parse_args(argv)
+    cfg = load_benchmark_config(args.config)
+    spark = get_spark("bench-schema-evolution", with_kafka=False, master="local[2]", driver_memory="1g")
+    spark.sparkContext.setLogLevel("WARN")
+    try:
+        report = run_schema_evolution_experiment(spark, cfg)
+    finally:
+        spark.stop()
+
+    write_json_report(args.output_json, report)
+    print(f"Da ghi bao cao schema evolution tai {args.output_json}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

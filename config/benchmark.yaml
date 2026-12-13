@@ -1,0 +1,98 @@
+# Cấu hình thực nghiệm đánh giá khả năng mở rộng (Tuần 12 - 13).
+# Mọi dữ liệu thực nghiệm được cô lập hoàn toàn khỏi dữ liệu sản xuất:
+# - S3 prefix: experiments/week12_13/
+# - MQTT prefix: bench/
+# - Kafka topic riêng: aq.telemetry.bench_*
+# - Trino schema riêng: delta.bench
+
+s3_prefix: experiments/week12_13
+simulator_config_path: config/simulator.yaml
+bronze_config_path: config/bronze.yaml
+silver_config_path: config/silver.yaml
+gold_config_path: config/gold.yaml
+
+kafka_bootstrap: kafka:9092
+mqtt_host: mosquitto
+mqtt_port: 1883
+mqtt_prefix: bench
+
+trino:
+  host: trino
+  port: 8080
+  user: serving_admin
+  delta_catalog: delta
+  bench_schema: bench
+  s3_bucket: lakehouse
+
+scenarios:
+  S0:
+    label: "Cơ sở (5 trạm, 5s)"
+    stations: 5
+    interval_s: 5.0
+    kafka_partitions: 5
+    target_rate_rps: 1.0
+  S1:
+    label: "Trung bình (20 trạm, 1s)"
+    stations: 20
+    interval_s: 1.0
+    kafka_partitions: 10
+    target_rate_rps: 20.0
+  S2:
+    label: "Cao tải (50 trạm, 0.5s)"
+    stations: 50
+    interval_s: 0.5
+    kafka_partitions: 10
+    target_rate_rps: 100.0
+
+streaming:
+  duration_s: 90.0
+  speedup: 1.0
+  seed: 42
+  trigger_interval: "10 seconds"
+  max_files_per_trigger: 200
+  drain_timeout_s: 120.0
+  kafka_topic_prefix: aq.telemetry.bench_live
+
+volume:
+  duration_s: 3600.0
+  speedup: 0.0
+  seed: 42
+  start_time: "2026-12-10T01:00:00Z"
+  kafka_topic_prefix: aq.telemetry.bench_vol
+  max_offsets_per_trigger: 200000
+  max_files_per_trigger: 200
+
+compaction:
+  s2:
+    stations: 50
+    num_batches: 15
+    rows_per_station_per_batch: 100
+    start_time: "2026-12-10T01:00:00Z"
+    interval_s: 0.5
+    seed: 42
+  s0:
+    stations: 5
+    num_batches: 15
+    rows_per_station_per_batch: 100
+    start_time: "2026-12-10T01:00:00Z"
+    interval_s: 5.0
+    seed: 42
+
+schema_evolution:
+  stations: 5
+  packets_per_phase: 500
+  interval_s: 5.0
+  seed: 42
+  start_time: "2026-12-11T00:00:00Z"
+  v1_ver: "1.0"
+  v2_ver: "2.0"
+  extra_sensors:
+    - pm1
+    - voc
+  extra_bounds:
+    pm1: [0.0, 5000.0]
+    voc: [0.0, 10000.0]
+
+trino_benchmark:
+  warmup_runs: 1
+  timed_runs: 5

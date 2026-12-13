@@ -20,6 +20,7 @@ from datetime import datetime, timedelta, timezone
 POLLUTANTS = ("pm25", "pm10", "co", "no2", "so2", "o3")
 WEATHER = ("temperature", "humidity", "pressure", "wind_speed", "wind_dir", "rainfall")
 MEASUREMENTS = POLLUTANTS + WEATHER
+EXTRA_SENSOR_DEFS = ("pm1", "voc", "co2")
 PACKET_FIELDS = ("packet_id", "station_id", "seq_no", "schema_ver", "event_time") + MEASUREMENTS
 
 
@@ -74,6 +75,7 @@ class StationSignal:
         self.scale = scale
         self.offset = timedelta(hours=utc_offset_hours)
         self.rng = random.Random(f"{seed}-signal-{station_id}")
+        self._extra_rng = random.Random(f"{seed}-extra-{station_id}")
         self.eps = {}
         self.wet = False
         self.intensity = 0.0
@@ -87,7 +89,7 @@ class StationSignal:
             self.eps[key] = phi * self.eps[key] + sigma_abs * math.sqrt(1.0 - phi * phi) * self.rng.gauss(0.0, 1.0)
         return self.eps[key]
 
-    def step(self, sim_t: datetime, dt: float) -> dict:
+    def step(self, sim_t: datetime, dt: float, extra_sensors: tuple[str, ...] = ()) -> dict:
         """Sinh một bộ giá trị đo tại thời điểm sim_t (UTC)."""
         local = sim_t + self.offset
         hour = local.hour + local.minute / 60.0 + (local.second + local.microsecond / 1e6) / 3600.0
@@ -142,21 +144,46 @@ class StationSignal:
                   "humidity": 1, "pressure": 1, "wind_speed": 2, "wind_dir": 0, "rainfall": 2}
         res = {k: round(out[k], digits[k]) for k in MEASUREMENTS}
         res["wind_dir"] = res["wind_dir"] % 360.0  # làm tròn 359,6 thành 360 thì đưa về 0
+        for sensor in extra_sensors:
+            if sensor == "pm1":
+                res["pm1"] = round(
+                    max(0.0, res["pm25"] * max(0.50, min(0.85, 0.65 + 0.05 * self._extra_rng.gauss(0.0, 1.0)))),
+                    1,
+                )
+            elif sensor == "voc":
+                res["voc"] = round(
+                    max(10.0, 120.0 * self.scale * f_traffic(hour) + 25.0 * self._extra_rng.gauss(0.0, 1.0)),
+                    1,
+                )
+            elif sensor == "co2":
+                res["co2"] = round(
+                    max(380.0, 420.0 + 35.0 * self.scale * f_traffic(hour) + 12.0 * self._extra_rng.gauss(0.0, 1.0)),
+                    1,
+                )
         return res
 
 
 class PacketFactory:
     """Tạo gói tin đúng schema (packet_id, seq_no tăng dần theo trạm, event_time UTC)."""
 
-    def __init__(self, station_id: str, scale: float, seed: int, utc_offset_hours: float, schema_ver: str):
+    def __init__(
+        self,
+        station_id: str,
+        scale: float,
+        seed: int,
+        utc_offset_hours: float,
+        schema_ver: str,
+        extra_sensors: tuple[str, ...] = (),
+    ):
         self.station_id = station_id
         self.schema_ver = schema_ver
+        self.extra_sensors = tuple(extra_sensors)
         self.signal = StationSignal(station_id, scale, seed, utc_offset_hours)
         self._id_rng = random.Random(f"{seed}-id-{station_id}")
         self.seq_no = 0
 
     def next_packet(self, sim_t: datetime, dt: float) -> dict:
-        values = self.signal.step(sim_t, dt)
+        values = self.signal.step(sim_t, dt, extra_sensors=self.extra_sensors)
         self.seq_no += 1
         packet = {
             "packet_id": str(uuid.UUID(int=self._id_rng.getrandbits(128), version=4)),

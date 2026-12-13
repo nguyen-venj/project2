@@ -1,0 +1,145 @@
+{
+  "experiment": "schema_evolution",
+  "extra_sensors": [
+    "pm1",
+    "voc"
+  ],
+  "tables": {
+    "raw": "experiments/week12_13/schema_evolution/raw/telemetry",
+    "cleansed": "experiments/week12_13/schema_evolution/cleansed/telemetry"
+  },
+  "phase_1_v1_baseline": {
+    "delta_version": 0,
+    "column_count": 25,
+    "row_count": 500,
+    "rejected_count": 0
+  },
+  "phase_2_v2_source_silver_v1": {
+    "delta_version": 1,
+    "column_count": 25,
+    "row_count": 1000,
+    "rejected_count": 0,
+    "unknown_fields_detected": [
+      "pm1",
+      "voc"
+    ],
+    "raw_v2_packets_preserved": 500
+  },
+  "phase_3_silver_v2_merge_schema": {
+    "delta_version": 2,
+    "merge_wall_s": 2.992,
+    "column_count": 27,
+    "added_columns": [
+      "pm1",
+      "voc"
+    ],
+    "row_count": 1500,
+    "rejected_count": 0,
+    "q5_invalid_partial_on_new_sensor": 1,
+    "by_schema_ver": {
+      "1.0": {
+        "rows": 500,
+        "pm1_non_null": 0,
+        "voc_non_null": 0
+      },
+      "2.0": {
+        "rows": 1000,
+        "pm1_non_null": 499,
+        "voc_non_null": 500
+      }
+    }
+  },
+  "phase_4_backfill_and_time_travel": {
+    "delta_version": 3,
+    "backfill_wall_s": 5.431,
+    "column_count": 27,
+    "row_count": 1500,
+    "duplicate_business_keys": 0,
+    "by_schema_ver": {
+      "2.0": {
+        "rows": 1000,
+        "pm1_non_null": 999,
+        "voc_non_null": 1000,
+        "avg_pm1": 40.28,
+        "avg_voc": 163.47
+      },
+      "1.0": {
+        "rows": 500,
+        "pm1_non_null": 0,
+        "voc_non_null": 0,
+        "avg_pm1": null,
+        "avg_voc": null
+      }
+    },
+    "time_travel_v0": {
+      "version": 0,
+      "column_count": 25,
+      "row_count": 500
+    }
+  },
+  "trino_queries": {
+    "cleansed_columns": [
+      "packet_id",
+      "station_id",
+      "seq_no",
+      "schema_ver",
+      "event_time",
+      "event_date",
+      "ingest_time",
+      "pm25",
+      "pm10",
+      "co",
+      "no2",
+      "so2",
+      "o3",
+      "temperature",
+      "humidity",
+      "pressure",
+      "wind_speed",
+      "wind_dir",
+      "rainfall",
+      "quality_flag",
+      "rules_failed",
+      "source_stream",
+      "source_partition",
+      "source_offset",
+      "processed_time",
+      "pm1",
+      "voc"
+    ],
+    "cleansed_column_count": 27,
+    "cross_version_aggregation": {
+      "median_ms": 44.35,
+      "mean_ms": 44.228,
+      "p95_ms": 47.482,
+      "min_ms": 41.46,
+      "max_ms": 48.13,
+      "runs_ms": [
+        48.13,
+        44.35,
+        41.46,
+        42.31,
+        44.89
+      ],
+      "result_rows": 2,
+      "sample": [
+        [
+          "1.0",
+          500,
+          0,
+          null,
+          0,
+          null
+        ],
+        [
+          "2.0",
+          1000,
+          999,
+          40.28,
+          1000,
+          163.47
+        ]
+      ]
+    }
+  }
+}
